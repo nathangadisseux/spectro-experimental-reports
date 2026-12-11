@@ -257,7 +257,7 @@ function setupTimeWindow(){
  current=events.default_time==null?0:times.indexOf(nearest(times.map(time=>({time})),events.default_time).time);$('timeline').max=times.length-1;
  $('timeline').style.setProperty('--probe-track',probeTimelineGradient(times,events.probe_cycles??[]));
  const completeCycles=(events.probe_cycles??[]).filter(c=>c.injection_time!=null&&c.ejection_time!=null);
- $('timeWindowSummary').textContent='t = 0 s: plasma activation · '+completeCycles.map(c=>c.label+': injection '+stamp(c.injection_time)+' → withdrawal '+stamp(c.ejection_time)).join(' · ')+(events.plasma.off_time!=null?' · Plasma off: '+stamp(events.plasma.off_time):'');
+ $('timeWindowSummary').textContent='t = 0 s: plasma activation · '+completeCycles.map(c=>c.label+': injection duration '+Number((c.ejection_time-c.injection_time).toFixed(3))+' s').join(' · ');
  render();
 }
 

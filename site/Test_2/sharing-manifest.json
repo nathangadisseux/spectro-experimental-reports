@@ -1,8 +1,8 @@
 {
   "test": "Test_2",
-  "html_bytes": 21247104,
+  "html_bytes": 21247023,
   "camera_files": 831,
   "camera_bytes": 37026284,
   "spectral_samples": 8999616,
-  "source_html_sha256": "e0cb379ec12d5cb8814ed2699fc428ec607b5d63ab76ad7c8daf082fc9331ec6"
+  "source_html_sha256": "50cdfb4dcf0307d9cc13296659f8dcc6eb8a2e18d20812fd7c549615f919a14e"
 }
