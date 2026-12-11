@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectral evolution · All tests</title>
+<style>
+:root{font:15px system-ui,sans-serif;color:#1c3045;background:#f3f6fa;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;padding:12px 20px;background:white;border-bottom:1px solid #dce4ee;flex:none}
+label{display:flex;align-items:center;gap:10px;font-weight:600}select{font:inherit;padding:8px 12px;border:1px solid #bccbdc;border-radius:6px;background:white;min-width:130px}
+a{color:#006cc4;font-size:13px}#loading{font-size:13px;color:#53667b;margin-left:auto}
+iframe{display:block;width:100%;flex:1;min-height:0;border:0;background:#f3f6fa}
+@media(max-width:550px){header{padding:10px 12px;gap:8px 16px}#loading{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+<label for="testSelector">Test <select id="testSelector"><option value="Test_1">Test_1</option><option value="Test_2">Test_2</option><option value="Test_3">Test_3</option><option value="Test_4">Test_4</option><option value="Test_5">Test_5</option><option value="Test_6">Test_6</option></select></label>
+<a id="openTest" target="_blank" rel="noopener">Open test separately ↗</a>
+<span id="loading" role="status"></span>
+</header>
+<iframe id="testViewer" title="Selected test spectral viewer"></iframe>
+<script>
+'use strict';
+const selector=document.getElementById('testSelector');
+const frame=document.getElementById('testViewer');
+const loading=document.getElementById('loading');
+const openTest=document.getElementById('openTest');
+const tests=Array.from(selector.options,option=>option.value);
+function selectTest(){
+ const requested=location.hash.slice(1);
+ const test=tests.includes(requested)?requested:tests[0];
+ if(!test){loading.textContent='No generated test viewers available.';frame.hidden=true;return}
+ selector.value=test;
+ const src=test+'/evolution_spectres.html';
+ openTest.href=src;
+ document.title=test+' · Spectral evolution';
+ if(frame.getAttribute('src')!==src){loading.textContent='Loading '+test+'…';frame.title=test+' spectral viewer';frame.src=src;}
+}
+selector.addEventListener('change',()=>{location.hash=selector.value;selectTest()});
+window.addEventListener('hashchange',selectTest);
+frame.addEventListener('load',()=>{loading.textContent=''});
+selectTest();
+</script>
+</body>
+</html>
