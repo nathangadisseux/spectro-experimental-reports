@@ -17,6 +17,10 @@ def verify(root):
         html=path.read_text()
         encoded=re.search(r'<script id="payload" type="application/octet-stream">(.*?)</script>',html,re.S)[1]
         payload=json.loads(gzip.decompress(base64.b64decode(encoded)))
+        reference=payload.get('time_reference',{})
+        if (reference.get('unit')!='s' or reference.get('convention')!='seconds_since_plasma_on'
+                or reference.get('origin_clock_seconds')!=payload['events']['plasma']['on_time']):
+            raise ValueError(f'Invalid plasma-relative time reference: {path}')
         manifest=json.loads((path.parent/'sharing-manifest.json').read_text())
         if hashlib.sha256(path.read_bytes()).hexdigest()!=manifest['source_html_sha256']:
             raise ValueError(f'HTML does not match manifest: {path.name}')

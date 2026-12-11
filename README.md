@@ -16,4 +16,10 @@ references, telemetry, synchronized camera previews and CSV export.
 - F is clamped to at least 1 before Gaussian smoothing, sigma=20 nm, across the full grid.
 - The product K × F receives additional Gaussian smoothing, sigma=10 nm, before calibration of the measured signal.
 - Camera images are the exact existing JPEG previews, not full-resolution TIFF originals.
-  
+
+## Time reference
+
+All viewer times are seconds since the test's configured plasma activation
+(t=0). Pre-plasma data are shown with negative times. CSV exports retain the
+original acquisition clocks as additional traceability fields. No timestamps,
+samples or synchronization offsets are altered by this display convention.
