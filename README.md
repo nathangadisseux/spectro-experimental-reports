@@ -43,7 +43,8 @@ report and preview before deploying. Only `site/` is published.
 The local analysis project automatically updates its staging folder
 `outputs/github-pages/` whenever `build_test_viewer.py` regenerates a test.
 Synchronize the changed `site/` files into this repository, commit/push, then
-run the deployment workflow again. Each deployment is a reproducible snapshot;
+run the deployment workflow again (or run `python3 publish_reports.py` from the local
+analysis project to stage, verify, commit, push and deploy in one explicit command). Each deployment is a reproducible snapshot;
 per-test manifests record source HTML hashes and sample counts.
 
 No third-party plotting libraries, fonts or CDN dependencies are used.
