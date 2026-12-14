@@ -12,7 +12,7 @@ references, telemetry, synchronized camera previews and CSV export.
 
 - All spectral samples and acquisition timestamps in the generated viewers are retained.
 - Graphite K is used for tests 1/4/5/6; Cork K for tests 2/3.
-- K is capped at 1e-3 before Gaussian smoothing of log(K), sigma=5 nm.
+- K is capped at 1e-3 before Gaussian smoothing of log(K), sigma=5 nm rising smoothly to 20 nm near the cap.
 - F is clamped to at least 1 before Gaussian smoothing, sigma=20 nm, across the full grid.
 - The product K × F receives additional Gaussian smoothing, sigma=10 nm, before calibration of the measured signal.
 - Camera images are the exact existing JPEG previews, not full-resolution TIFF originals.
