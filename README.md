@@ -23,3 +23,11 @@ All viewer times are seconds since the test's configured plasma activation
 (t=0). Pre-plasma data are shown with negative times. CSV exports retain the
 original acquisition clocks as additional traceability fields. No timestamps,
 samples or synchronization offsets are altered by this display convention.
+
+## Calibration controls
+
+The INT viewer has separate K and F controls. K is enabled by default for all tests.
+F is enabled by default for tests 1–3 and disabled for tests 4–6. F requires K.
+K-only uses the saved smoothed K; K + F retains the existing smoothed total
+coefficient. CSV exports follow the selected corrections and record K_applied
+and F_applied.
