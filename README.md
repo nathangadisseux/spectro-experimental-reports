@@ -31,3 +31,6 @@ F is enabled by default for tests 1–3 and disabled for tests 4–6. F requires
 K-only uses the saved smoothed K; K + F retains the existing smoothed total
 coefficient. CSV exports follow the selected corrections and record K_applied
 and F_applied.
+
+In Test 5, the early interval is labelled “Vérification laser” and is not a
+probe injection. The sole real probe injection is labelled “Cycle 1”.
