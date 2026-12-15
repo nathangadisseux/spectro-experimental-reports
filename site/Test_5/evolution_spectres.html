@@ -65,8 +65,8 @@ function refreshSpecies(){
  for(const species of rows){const item=document.createElement('span');item.textContent=species.label;item.style.borderColor=species.color;legend.appendChild(item)}
  render();
 }
-function drawReferences(tag,X,x0,x1,L,R,w){
- const rows=annotationRows(),canvas=$('references'+tag),height=rows.length?rows.length*30+34:0,dpr=devicePixelRatio||1;
+function drawReferences(tag,X,x0,x1,L,R,w,options={}){
+ const rows=annotationRows(),canvas=options.referencesCanvas||$('references'+tag),height=rows.length?rows.length*30+34:0,dpr=options.scale||devicePixelRatio||1;
  canvas.style.height=height+'px';canvas.width=w*dpr;canvas.height=height*dpr;
  if(!height)return;
  const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);ctx.font='11px system-ui';
@@ -79,7 +79,7 @@ function drawReferences(tag,X,x0,x1,L,R,w){
   else{ctx.strokeStyle=species.color;ctx.lineWidth=1.5;ctx.beginPath();for(const line of species.wavelengths_nm){if(line<x0||line>x1)continue;ctx.moveTo(X(line),y-8);ctx.lineTo(X(line),y+8)}ctx.stroke()}
   ctx.restore();
  });
- ctx.fillStyle='#30465c';ctx.textAlign='center';ctx.fillText('Spectral references · shared wavelength axis (hover for details)',(L+w-R)/2,height-5);
+ ctx.fillStyle='#30465c';ctx.textAlign='center';ctx.fillText('Spectral references · shared wavelength axis',(L+w-R)/2,height-5);
  canvas.onmousemove=event=>{const row=Math.floor((event.offsetY-1)/30),species=rows[row];if(!species)return;const wavelength=x0+(event.offsetX-L)/(w-L-R)*(x1-x0);if(wavelength<x0||wavelength>x1)return;
  const visible=species.wavelengths_nm.filter(v=>v>=x0&&v<=x1);const nearest=visible.length?visible.reduce((a,b)=>Math.abs(a-wavelength)<Math.abs(b-wavelength)?a:b):null;
  $('referenceHover'+tag).textContent=species.label+' · '+(species.kind==='bands'?'bands (air): '+species.bands.map(b=>b.range_nm.map(fmt).join('–')).join(' ; ')+' nm':species.kind==='band'?species.id+' : '+species.range_nm.map(fmt).join('–')+' nm (air)':species.kind==='range'?'600–900 nm: approximate region, individual band heads not listed.':nearest===null?'No references in the displayed range.':(species.kind==='atomic'?'line (air) ':'band head ≈ ')+fmt(nearest)+' nm');};
@@ -165,18 +165,25 @@ function saveRadianceMaximum(){
  try{localStorage.setItem(radianceStorageKey,JSON.stringify({value:input.value,defaultValue:input.defaultValue}))}catch(error){}
 }
 let limits={};function recalc(){$('applyF').disabled=!$('calibrated').checked||calibration.transfer_fallback===true||calibration.available===false;$('intRadianceMax').disabled=!$('calibrated').checked;for(const tag of ['INT','EXT'])limits[tag]=$('auto').checked?[0,0,Infinity]:bounds(tag);render()}
-function drawCombined(records){
- const canvas=$('plotINT'),ctx=canvas.getContext('2d'),w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;
+function drawCombined(records,options={}){
+ const canvas=options.canvas||$('plotINT'),ctx=canvas.getContext('2d'),w=options.width||canvas.clientWidth,h=options.height||canvas.clientHeight,dpr=options.scale||devicePixelRatio||1;
  canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);ctx.font='12px system-ui';
- const L=85,R=85,T=52,B=48,x0=Number($('xmin').value),x1=Number($('xmax').value),log=$('yscale').value==='log';
- for(const tag of ['INT','EXT'])delete state[tag];
+ const L=85,R=85,T=options.export?76:52,B=48,x0=Number($('xmin').value),x1=Number($('xmax').value),log=$('yscale').value==='log';
+ if(!options.export)for(const tag of ['INT','EXT'])delete state[tag];
  if(!Number.isFinite(x0)||!Number.isFinite(x1)||x1<=x0){$('referencesINT').style.height='0px';ctx.fillText('Maximum wavelength must be greater than minimum wavelength.',L,70);return}
  const X=x=>L+(x-x0)/(x1-x0)*(w-L-R),transform=y=>log?Math.log10(y):y;
  const visible=['INT','EXT'].filter(tag=>$('show'+tag).checked&&data[tag].length);
  ctx.fillStyle='#30465c';
  for(let i=0;i<=5;i++){const x=x0+(x1-x0)*i/5;ctx.textAlign='center';ctx.fillText(fmt(x),X(x),h-B+20)}
  ctx.fillText('Wavelength (nm)',(L+w-R)/2,h-6);
- drawReferences('INT',X,x0,x1,L,R,w);
+ drawReferences('INT',X,x0,x1,L,R,w,options);
+ if(options.export){
+  const entries=visible.map(tag=>({label:tag==='INT'?'INT — internal sensor':'EXT — external sensor',color:tag==='INT'?'#006cc4':'#b74916'}));
+  const itemWidth=220,start=(w-entries.length*itemWidth)/2;
+  ctx.font='13px system-ui';ctx.textAlign='left';
+  entries.forEach((entry,i)=>{const x=start+i*itemWidth;ctx.strokeStyle=entry.color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,49);ctx.lineTo(x+28,49);ctx.stroke();ctx.fillStyle='#30465c';ctx.fillText(entry.label,x+36,53)});
+  ctx.font='12px system-ui';
+ }
  ctx.save();ctx.beginPath();ctx.rect(L,T,w-L-R,h-T-B);ctx.clip();
  for(const species of activeSpecies()){
   if(species.kind==='bands'){ctx.fillStyle=species.color;ctx.globalAlpha=.09;for(const band of species.bands){const [a,b]=band.range_nm;ctx.fillRect(X(a),T,X(b)-X(a),h-T-B)}}
@@ -205,7 +212,7 @@ function drawCombined(records){
   ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(tag==='INT'?L:w-R,T);ctx.lineTo(tag==='INT'?L:w-R,h-B);ctx.stroke();
   ctx.save();ctx.beginPath();ctx.rect(L,T,w-L-R,h-T-B);ctx.clip();ctx.strokeStyle=color;ctx.lineWidth=1.3;ctx.setLineDash([]);ctx.beginPath();let connected=false;
   r.x.forEach((x,i)=>{const y=signal(r,tag,i);if(!Number.isFinite(y)||(log&&y<=0)){connected=false;return}if(!connected)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));connected=true});
-  ctx.stroke();ctx.restore();state[tag]={r,unit,x0,x1,L,R,w,low,high,log};drawn++;
+  ctx.stroke();ctx.restore();if(!options.export)state[tag]={r,unit,x0,x1,L,R,w,low,high,log};drawn++;
  }
  if(!drawn){ctx.fillStyle='#30465c';ctx.textAlign='center';ctx.fillText(!visible.length?'Enable INT or EXT to show a spectrum.':log?'No positive data at this time.':'No acquisition at this time.',w/2,h/2)}
 }
@@ -326,13 +333,17 @@ function render(){const records={};const t=times[current];$('timeline').value=cu
 function stop(){clearInterval(timer);timer=null;$('play').textContent='Play ▶'}
 
 async function downloadPlot(){
- const status=$('exportStatus'),button=$('downloadPlot'),plot=$('plotINT'),references=$('referencesINT');
- const selectedTime=elapsedSeconds(times[current]);
+ const status=$('exportStatus'),button=$('downloadPlot');
+ const selectedTime=elapsedSeconds(times[current]),records={};
+ for(const tag of ['INT','EXT']){const a=data[tag],t=times[current];records[tag]=!a.length||t<a[0].time||t>a.at(-1).time?null:nearest(a,t)}
+ const plot=document.createElement('canvas'),references=document.createElement('canvas');
+ // Render the numerical curves anew at a fixed print resolution, independent of screen size.
+ drawCombined(records,{canvas:plot,referencesCanvas:references,width:1200,height:560,scale:3,export:true});
  const image=document.createElement('canvas');
- image.width=plot.width;image.height=plot.height+(references.clientHeight>0?references.height:0);
+ image.width=plot.width;image.height=plot.height+references.height;
  const ctx=image.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,image.width,image.height);
  ctx.drawImage(plot,0,0);
- if(references.clientHeight>0)ctx.drawImage(references,0,plot.height,image.width,references.height);
+ if(references.height)ctx.drawImage(references,0,plot.height);
  button.disabled=true;
  try{
   const blob=await new Promise(resolve=>image.toBlob(resolve,'image/png'));
