@@ -46,7 +46,7 @@
 const $=id=>document.getElementById(id);let events={plasma:{},probe_cycles:[]},cameras=[],telemetry={};let data,backgrounds,calibration,scanConfig,times,current=0,timer=null,wall=0,origin=0;const state={};const defaultTime=52351.5;const injection=52239.4,ejection=52242.0,windowStart=51834.0,windowEnd=59147.248;
 const fmt=(v)=>Number(v).toLocaleString('en-GB',{maximumFractionDigits:3});
 const references=JSON.parse($('spectral-references').textContent);
-// Only reference positions are transformed. The measurement grids stay in instrument coordinates.
+// Keep experimental arrays immutable. Only the displayed x coordinates change.
 const testNumber=Number(document.body.dataset.test.split('_')[1]);
 const selectedSpecies=new Set();
 const groups=references.groups.filter(g=>!g.allowed_tests||g.allowed_tests.includes(testNumber)).flatMap(g=>{
@@ -61,26 +61,41 @@ const nmText=x=>Number(x.toFixed(4)).toString();
 const tentative=g=>g.confidence==='candidate'&&!g.species.includes('?')?' ?':'';
 const groupTitle=g=>g.species+tentative(g)+(g.group?' · '+g.group:'');
 const timeRange=g=>g.time_range_s??[g.known_frame_s,g.known_frame_s];
-function referencePoint(ref,tag){
- if(tag==='Air')return {ref,shift:0,x:ref,outside:false};
+// Invert measured = air + shift(air) using the measured knots of each segment.
+const measuredKnots={},airGrids={};
+for(const tag of ['INT','EXT']){
  const table=references.shift[tag];
- const [first,last]=[table[0],table.at(-1)];
- let shift;
- if(ref<=first[0])shift=first[1];
- else if(ref>=last[0])shift=last[1];
- else{
-  const i=table.findIndex(([x])=>x>=ref);
-  const [a,u]=table[i-1],[b,v]=table[i];
-  shift=u+(v-u)*(ref-a)/(b-a);
- }
- return {ref,shift,x:ref+shift,outside:ref<first[0]||ref>last[0]};
+ measuredKnots[tag]=table.map(([air,delta])=>[air+delta,delta]);
+ airGrids[tag]=new WeakMap();
 }
-function markersFor(g,tag){
- if(g.observed_nm)return [{ref:null,x:g.observed_nm[tag],shift:0,tag,g}];
- return g.nm.map((ref,i)=>({
-  ...referencePoint(ref,tag),tag,g,
-  edges:g.windows_nm?.[i].map(x=>referencePoint(x,tag))
- }));
+function interpolate(x,knots){
+ const first=knots[0],last=knots.at(-1);
+ if(x<=first[0])return first[1];
+ if(x>=last[0])return last[1];
+ const i=knots.findIndex(([v])=>v>=x);
+ const [a,u]=knots[i-1],[b,v]=knots[i];
+ return u+(x-a)*(v-u)/(b-a);
+}
+function toAir(measured,tag){
+ return measured-interpolate(measured,measuredKnots[tag]);
+}
+function displayGrid(grid,tag){
+ if(!$('applyShift').checked)return grid;
+ const cache=airGrids[tag];
+ if(!cache.has(grid))cache.set(grid,grid.map(x=>toAir(x,tag)));
+ return cache.get(grid);
+}
+function outsideCalibration(x,tag){
+ const table=references.shift[tag];
+ return x<table[0][0]||x>table.at(-1)[0];
+}
+function markersFor(g,channels){
+ if(g.observed_nm){
+  // The laser has no atomic reference. Show the extent of the observed positions.
+  const positions=channels.map(tag=>$('applyShift').checked?toAir(g.observed_nm[tag],tag):g.observed_nm[tag]);
+  return [{g,x:positions[0],positions,edges:positions.length>1?[...positions].sort((a,b)=>a-b):null}];
+ }
+ return g.nm.map((x,i)=>({x,g,edges:g.windows_nm?.[i]}));
 }
 function allowedAt(g,tag,r){
  if(!r||g.allowed_channels&&!g.allowed_channels.includes(tag))return false;
@@ -98,9 +113,7 @@ function markerRows(records,visible){
   if(!selectedSpecies.has(g.id))continue;
   const channels=visible.filter(tag=>allowedAt(g,tag,records[tag]));
   if(!channels.length)continue;
-  const tags=$('applyShift').checked||g.observed_nm?channels:['Air'];
-  const lanes=tags.map(tag=>({tag,markers:markersFor(g,tag),channels}));
-  rows.push({g,lanes});
+  rows.push({g,channels,markers:markersFor(g,channels)});
  }
  return rows;
 }
@@ -123,12 +136,12 @@ function setupSpecies(){
   for(const g of groups)if(mode==='all'||mode==='defaults'&&g.default_tests.includes(testNumber))selectedSpecies.add(g.id);
   for(const input of options.querySelectorAll('input'))input.checked=selectedSpecies.has(input.value);
   if(mode==='defaults')$('applyShift').checked=true;
-  if(mode!=='initial'&&times?.length&&$('timeline').oninput)render();
+  if($('timeline').oninput)recalc();
  }
  $('speciesAll').onclick=()=>select('all');
  $('speciesNone').onclick=()=>select('none');
  $('speciesReset').onclick=()=>select('defaults');
- $('applyShift').onchange=render;
+ $('applyShift').onchange=recalc;
  select('defaults');
 }
 function updateMarkerLegend(rows){
@@ -144,15 +157,23 @@ function updateMarkerLegend(rows){
  $('referenceHoverINT').textContent=rows.length?'Hover over a marker or reference row for details.':'No active markers at this time.';
 }
 function markerTip(m,channels){
- const {g,tag,ref,shift,x,edges}=m;
+ const {g,x,edges,positions}=m;
  const status={candidate:'Tentative identification',probable:'Probable assignment',event:'Confirmed glue-burning frame',instrument:'Instrumental signal'}[g.confidence];
  const transition=g.transition||(g.kind==='bandheads'?'Band head':g.kind==='regions'?'Characteristic maximum':'');
- const instrument=tag==='Air'?channels.join(' / ')+' (shift off)':tag;
- const info=[groupTitle(g)+(transition?' · '+transition:''),'Instrument: '+instrument,
-  ref==null?'Reference: measured laser position':'Reference: '+nmText(ref)+' nm (air)',
-  'Applied shift: '+(shift>0?'+':'')+shift.toFixed(4)+' nm','Displayed: '+x.toFixed(4)+' nm'];
- if(edges)info.push('Window: '+edges.map(e=>nmText(e.ref)).join('–')+' → '+edges.map(e=>e.x.toFixed(3)).join('–')+' nm');
- if(m.outside||edges?.some(e=>e.outside))info.push('Extrapolated outside calibration range (endpoint shift held)');
+ const info=[groupTitle(g)+(transition?' · '+transition:''),'Instrument: '+channels.join(' / ')];
+ if(positions){
+  channels.forEach((tag,i)=>info.push(tag+' measured: '+g.observed_nm[tag].toFixed(3)+' nm · displayed: '+positions[i].toFixed(4)+' nm'));
+ }else{
+  info.push('Reference (air): '+nmText(x)+' nm');
+  if(edges)info.push('Window: '+edges.join('–')+' nm');
+  if($('applyShift').checked){
+   for(const tag of channels){
+    const delta=interpolate(x,references.shift[tag]);
+    info.push(tag+' curve correction here: '+(delta<0?'+':'')+(-delta).toFixed(4)+' nm');
+    if([x,...(edges||[])].some(v=>outsideCalibration(v,tag)))info.push(tag+': Extrapolated outside calibration range (endpoint shift held)');
+   }
+  }else info.push('Measured wavelengths · correction off');
+ }
  return [...info,'Status: '+status,'Possible origin: '+g.origin].join('\n');
 }
 function bindMarkerHover(canvas,rows,X,L,w,R,T,bottom,isStrip){
@@ -163,27 +184,25 @@ function bindMarkerHover(canvas,rows,X,L,w,R,T,bottom,isStrip){
   const px=event.offsetX,py=event.offsetY;
   if(px<L||px>w-R||py<T||py>bottom)return hide();
   const hits=[];
-  rows.forEach(({lanes},i)=>{
+  rows.forEach(({markers,channels},i)=>{
    if(isStrip&&Math.floor(py/30)!==i)return;
-   lanes.forEach(({markers,channels},j)=>{
-    if(isStrip&&lanes.length===2&&Number(py%30>=15)!==j)return;
+
     for(const m of markers){
      const dist=Math.abs(X(m.x)-px);
-     const inside=m.edges&&X(m.edges[0].x)<=px&&px<=X(m.edges[1].x);
+     const inside=m.edges&&X(m.edges[0])<=px&&px<=X(m.edges[1]);
      if(dist<=5||inside)hits.push({m,channels,dist:dist<=5?dist:dist+10});
     }
-   });
   });
   hits.sort((a,b)=>a.dist-b.dist);
   if(!hits.length)return hide();
   const {m,channels}=hits[0];
   tip.textContent=markerTip(m,channels);
-  const nearby=hits.slice(1).filter(h=>h.m.g===m.g&&h.m.tag===m.tag&&h.dist<=5);
-  if(nearby.length)tip.textContent+='\nNearby (air → displayed, nm): '+nearby.map(({m})=>nmText(m.ref)+' → '+m.x.toFixed(4)).join(', ');
+  const nearby=hits.slice(1).filter(h=>h.m.g===m.g&&h.dist<=5);
+  if(nearby.length)tip.textContent+='\nNearby (air, nm): '+nearby.map(({m})=>nmText(m.x)).join(', ');
   tip.hidden=false;
   tip.style.left=Math.max(4,Math.min(event.clientX+14,innerWidth-tip.offsetWidth-8))+'px';
   tip.style.top=Math.max(4,Math.min(event.clientY+14,innerHeight-tip.offsetHeight-8))+'px';
-  $('referenceHoverINT').textContent=groupTitle(m.g)+' · '+m.tag+' · '+m.x.toFixed(4)+' nm';
+  $('referenceHoverINT').textContent=groupTitle(m.g)+' · '+(m.positions?m.positions.map(nmText).join(' / '):'Air · '+nmText(m.x))+' nm';
  },{signal:markerListeners.signal});
 }
 let markerListeners;
@@ -201,41 +220,38 @@ function drawMarkers(ctx,rows,X,L,R,w,T,bottom,options){
  const strip=canvas.getContext('2d');strip.scale(dpr,dpr);strip.font='11px system-ui';
  ctx.save();ctx.beginPath();ctx.rect(L,T,w-L-R,bottom-T);ctx.clip();
  // Shading first, then all line references. Experimental curves are drawn last.
- for(const {g,lanes} of rows)for(const {markers} of lanes)for(const {edges} of markers){
+ for(const {g,markers} of rows)for(const {edges} of markers){
   if(!edges)continue;
-  ctx.fillStyle=g.color;ctx.globalAlpha=(g.kind==='regions'?.06:.10)/lanes.length;
-  ctx.fillRect(X(edges[0].x),T,X(edges[1].x)-X(edges[0].x),bottom-T);
+  ctx.fillStyle=g.color;ctx.globalAlpha=g.observed_nm?.55:g.kind==='regions'?.06:.10;
+  ctx.fillRect(X(edges[0]),T,Math.max(1.5,X(edges[1])-X(edges[0])),bottom-T);
  }
- rows.forEach(({g,lanes},i)=>{
+ rows.forEach(({g,markers},i)=>{
   const y=15+i*30;
   strip.fillStyle=g.color;strip.textAlign='right';
   const short=g.species.replace('First Negative','').replace(' violet','').replace('Pyrometer laser','Laser').trim()+tentative(g);
   strip.fillText(short,L-6,y+(g.group?0:4),L-10);
   if(g.group)strip.fillText(g.group,L-6,y+11,L-10);
-  lanes.forEach(({tag,markers},j)=>{
-   const cy=y+(lanes.length===2?(j?6:-6):0),ext=tag==='EXT';
-   strip.fillStyle='#53667b';strip.textAlign='left';strip.fillText(tag,w-R+7,cy+4);
-   strip.save();strip.beginPath();strip.rect(L,0,w-L-R,height);strip.clip();
-   strip.strokeStyle='#e1e7ef';strip.beginPath();strip.moveTo(L,cy);strip.lineTo(w-R,cy);strip.stroke();
-   strip.strokeStyle=strip.fillStyle=g.color;strip.lineWidth=1.5;
-   ctx.strokeStyle=g.color;ctx.lineWidth=g.observed_nm?1.6:1;
-   ctx.globalAlpha=g.observed_nm?.85:.46;
-   ctx.setLineDash(g.observed_nm?(ext?[9,3,2,3]:[9,3]):ext?[5,4]:[1.5,4]);
-   ctx.beginPath();strip.beginPath();
-   for(const {x,edges} of markers){
-    if(edges){
-     strip.globalAlpha=.25;strip.fillRect(X(edges[0].x),cy-5,X(edges[1].x)-X(edges[0].x),10);strip.globalAlpha=1;
-    }
-    if(X(x)<L||X(x)>w-R)continue;
-    ctx.moveTo(X(x),T);ctx.lineTo(X(x),bottom);
-    strip.moveTo(X(x),cy-5);strip.lineTo(X(x),cy+5);
+  strip.save();strip.beginPath();strip.rect(L,0,w-L-R,height);strip.clip();
+  strip.strokeStyle='#e1e7ef';strip.beginPath();strip.moveTo(L,y);strip.lineTo(w-R,y);strip.stroke();
+  strip.strokeStyle=strip.fillStyle=g.color;strip.lineWidth=1.5;
+  ctx.strokeStyle=g.color;ctx.lineWidth=g.observed_nm?1.6:1;
+  ctx.globalAlpha=g.observed_nm?.85:.46;
+  ctx.setLineDash(g.observed_nm?[9,3]:[1.5,4]);
+  ctx.beginPath();strip.beginPath();
+  for(const {x,edges} of markers){
+   if(edges){
+    strip.globalAlpha=.25;strip.fillRect(X(edges[0]),y-5,Math.max(2,X(edges[1])-X(edges[0])),10);strip.globalAlpha=1;
+    if(g.observed_nm)continue;
    }
-   ctx.stroke();strip.stroke();strip.restore();
-  });
+   if(X(x)<L||X(x)>w-R)continue;
+   ctx.moveTo(X(x),T);ctx.lineTo(X(x),bottom);
+   strip.moveTo(X(x),y-5);strip.lineTo(X(x),y+5);
+  }
+  ctx.stroke();strip.stroke();strip.restore();
  });
  ctx.restore();
  strip.fillStyle='#30465c';strip.textAlign='center';
- strip.fillText($('applyShift').checked?'INT · dotted    /    EXT · dashed    ·    Shading: indicative windows':'Air wavelengths · laser positions remain measured',(L+w-R)/2,height-8,w-L-R);
+ strip.fillText($('applyShift').checked?'Air references · corrected spectra · indicative windows':'Air references · uncorrected spectra',(L+w-R)/2,height-8,w-L-R);
 }
 
 function elapsedSeconds(t){return Math.round((t-events.plasma.on_time)*1e6)/1e6}
@@ -297,8 +313,8 @@ function signal(r,tag,i){
 }
 function bounds(tag,record=null){
  let low=0,high=0,positive=Infinity;
- for(const source of record?[record]:data[tag]){const r=viewRecord(source,tag);for(let i=0;i<r.y.length;i++){
-  if(r.x[i]<Number($('xmin').value)||r.x[i]>Number($('xmax').value))continue;
+ for(const source of record?[record]:data[tag]){const r=viewRecord(source,tag),grid=displayGrid(r.x,tag);for(let i=0;i<grid.length;i++){
+  if(grid[i]<Number($('xmin').value)||grid[i]>Number($('xmax').value))continue;
   const y=signal(r,tag,i);if(!Number.isFinite(y))continue;
   low=Math.min(low,y);high=Math.max(high,y);if(y>0)positive=Math.min(positive,y);
  }
@@ -329,7 +345,7 @@ function drawCombined(records,options={}){
  const visible=['INT','EXT'].filter(tag=>$('show'+tag).checked&&data[tag].length);
  ctx.fillStyle='#30465c';
  for(let i=0;i<=5;i++){const x=x0+(x1-x0)*i/5;ctx.textAlign='center';ctx.fillText(fmt(x),X(x),h-B+20)}
- ctx.fillText('Wavelength (nm)',(L+w-R)/2,h-6);
+ ctx.fillText($('applyShift').checked?'Wavelength in air (nm)':'Measured wavelength (nm)',(L+w-R)/2,h-6);
  drawMarkers(ctx,markerRows(records,visible),X,L,R,w,T,h-B,options);
  if(options.export){
   const entries=visible.map(tag=>({label:tag==='INT'?'INT — internal sensor':'EXT — external sensor',color:tag==='INT'?'#006cc4':'#b74916'}));
@@ -359,8 +375,9 @@ function drawCombined(records,options={}){
   }
   ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(tag==='INT'?L:w-R,T);ctx.lineTo(tag==='INT'?L:w-R,h-B);ctx.stroke();
   ctx.save();ctx.beginPath();ctx.rect(L,T,w-L-R,h-T-B);ctx.clip();ctx.strokeStyle=color;ctx.lineWidth=1.3;ctx.setLineDash([]);ctx.beginPath();let connected=false;
-  r.x.forEach((x,i)=>{const y=signal(r,tag,i);if(!Number.isFinite(y)||(log&&y<=0)){connected=false;return}if(!connected)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));connected=true});
-  ctx.stroke();ctx.restore();if(!options.export)state[tag]={r,unit,x0,x1,L,R,w,low,high,log};drawn++;
+  const grid=displayGrid(r.x,tag);
+  grid.forEach((x,i)=>{const y=signal(r,tag,i);if(!Number.isFinite(y)||(log&&y<=0)){connected=false;return}if(!connected)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));connected=true});
+  ctx.stroke();ctx.restore();if(!options.export)state[tag]={r,grid,unit,x0,x1,L,R,w,low,high,log};drawn++;
  }
  if(!drawn){ctx.fillStyle='#30465c';ctx.textAlign='center';ctx.fillText(!visible.length?'Enable INT or EXT to show a spectrum.':log?'No positive data at this time.':'No acquisition at this time.',w/2,h/2)}
 }
@@ -510,13 +527,14 @@ function displayedCSV(tag,{r,x0,x1,log,low,high},selectedTime){
  const field=radiance?'radiance_W_m2_sr_nm':e>0?'signal_counts_per_s':'signal_counts';
  const filter=tag==='INT'?$('filter').value:'none';
  const quote=v=>'"'+(typeof v==='number'?String(v).replace('.',','):String(v??'')).replaceAll('"','""')+'"';
- const header='wavelength_nm;'+field+';selected_time_since_plasma_on_s;acquisition_time_since_plasma_on_s;integration_time_ms;background_source;selected_clock_time;acquisition_clock_time;plasma_on_clock_time;K_applied;F_applied;filter;channel;x_min_nm;x_max_nm;y_scale;y_min;y_max';
+ const header='wavelength_nm;'+field+';selected_time_since_plasma_on_s;acquisition_time_since_plasma_on_s;integration_time_ms;background_source;selected_clock_time;acquisition_clock_time;plasma_on_clock_time;K_applied;F_applied;filter;channel;x_min_nm;x_max_nm;y_scale;y_min;y_max;displayed_wavelength_nm;wavelength_shift_applied';
  const metadata=[elapsedCSV(selectedTime),elapsedCSV(r.time),e>0?e*1000:'',b.file,clockStamp(selectedTime),clockStamp(r.time),clockStamp(events.plasma.on_time),+radiance,+(radiance&&$('applyF').checked),filter,tag,x0,x1,log?'log':'linear',low,high].map(quote).join(';');
  const rows=[];
+ const grid=displayGrid(r.x,tag);
  r.x.forEach((x,i)=>{
-  if(x<x0||x>x1)return;
+  if(grid[i]<x0||grid[i]>x1)return;
   const y=signal(r,tag,i);
-  if(Number.isFinite(y)&&(!log||y>0))rows.push(String(x).replace('.',',')+';'+String(y).replace('.',',')+';'+metadata);
+  if(Number.isFinite(y)&&(!log||y>0))rows.push(String(x).replace('.',',')+';'+String(y).replace('.',',')+';'+metadata+';'+String(grid[i]).replace('.',',')+';'+Number($('applyShift').checked));
  });
  if(!rows.length)return null;
  return {tag,header,rows,name:tag+'_t'+elapsedSeconds(r.time).toFixed(3).replace('.','-')+'s_'+field+'_'+filter+'.csv',text:'\ufeff'+header+'\r\n'+rows.join('\r\n')+'\r\n'};
@@ -568,6 +586,6 @@ async function exportSpectra(downloadOnly=false){
  finally{button.disabled=false}
 }
 
-async function init(){try{const bytes=Uint8Array.from(atob($('payload').textContent.trim()),c=>c.charCodeAt(0));const decoded=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());events=decoded.events??events;if(!Number.isFinite(events.plasma?.on_time))throw new Error('Missing plasma activation time: cannot define t = 0 s');cameras=decoded.cameras??[];telemetry=decoded.telemetry??{};data=decoded.series;backgrounds=decoded.backgrounds;for(const [tag,x] of Object.entries(decoded.grids??{})){for(const r of data[tag])r.x=x;const b=backgrounds[tag];if(b){b.x=x;for(const mean of Object.values(b.by_exposure??{}))mean.x=x}}calibration=decoded.calibration;scanConfig=decoded.scan;if(calibration.available===false){$('calibrated').checked=false;$('calibrated').disabled=true;$('calibrated').title='Saved calibration is not available for this test'}for(const tag of ['INT','EXT']){const toggle=$('show'+tag);toggle.disabled=!data[tag].length;toggle.checked=!!data[tag].length;toggle.onchange=render;}allTimes=[...new Set([windowStart,injection,ejection,windowEnd,defaultTime,...Object.values(events.plasma??{}),...(events.probe_cycles??[]).flatMap(c=>[c.injection_time,c.ejection_time]),...Object.values(data).flatMap(a=>a.map(r=>r.time))].filter(Number.isFinite))].sort((a,b)=>a-b);times=allTimes;current=times.indexOf(defaultTime);$('timeline').max=times.length-1;$('main').hidden=false;$('status').textContent='';restoreRadianceMaximum();setupSpecies();setupCameras();setupTimeWindow();recalc();$('exportSpectra').onclick=()=>exportSpectra();$('downloadCSV').onclick=()=>exportSpectra(true);$('downloadPlot').onclick=downloadPlot;$('timeline').oninput=()=>{stop();current=Number($('timeline').value);render()};for(const [id,step] of [['prev',-1],['next',1]])$(id).onclick=()=>{stop();current=Math.max(0,Math.min(times.length-1,current+step));render()};for(const id of ['auto','xmin','xmax','intRadianceMax','calibrated','applyF','filter','yscale'])$(id).onchange=recalc;$('intRadianceMax').onchange=()=>{saveRadianceMaximum();recalc()};$('speed').onchange=()=>{wall=performance.now();origin=playbackTimes[current]};$('play').onclick=()=>{if(timer){stop();return}if(current===times.length-1)current=0;wall=performance.now();origin=playbackTimes[current];$('play').textContent='Pause ❚❚';timer=setInterval(()=>{const t=origin+(performance.now()-wall)/1000*Number($('speed').value);while(current<times.length-1&&playbackTimes[current+1]<=t)current++;render();if(current===times.length-1)stop()},50)};window.addEventListener('resize',render);$('plotINT').onmousemove=event=>{for(const tag of ['INT','EXT']){const s=state[tag];if(!s)continue;const x=s.x0+(event.offsetX-s.L)/(s.w-s.L-s.R)*(s.x1-s.x0);if(x<s.x0||x>s.x1||x<s.r.x[0]||x>s.r.x.at(-1))continue;let lo=0,hi=s.r.x.length-1;while(lo<hi){const m=(lo+hi)>>1;if(s.r.x[m]<x)lo=m+1;else hi=m}if(lo&&x-s.r.x[lo-1]<s.r.x[lo]-x)lo--;$('hover'+tag).textContent=`λ = ${fmt(s.r.x[lo])} nm · signal = ${fmt(signal(s.r,tag,lo))} ${s.unit}`};}}catch(error){$('status').textContent='Unable to load: '+error.message+'. Open in a recent version of Chrome, Edge, Firefox or Safari.';console.error(error)}}
+async function init(){try{const bytes=Uint8Array.from(atob($('payload').textContent.trim()),c=>c.charCodeAt(0));const decoded=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());events=decoded.events??events;if(!Number.isFinite(events.plasma?.on_time))throw new Error('Missing plasma activation time: cannot define t = 0 s');cameras=decoded.cameras??[];telemetry=decoded.telemetry??{};data=decoded.series;backgrounds=decoded.backgrounds;for(const [tag,x] of Object.entries(decoded.grids??{})){for(const r of data[tag])r.x=x;const b=backgrounds[tag];if(b){b.x=x;for(const mean of Object.values(b.by_exposure??{}))mean.x=x}}calibration=decoded.calibration;scanConfig=decoded.scan;if(calibration.available===false){$('calibrated').checked=false;$('calibrated').disabled=true;$('calibrated').title='Saved calibration is not available for this test'}for(const tag of ['INT','EXT']){const toggle=$('show'+tag);toggle.disabled=!data[tag].length;toggle.checked=!!data[tag].length;toggle.onchange=render;}allTimes=[...new Set([windowStart,injection,ejection,windowEnd,defaultTime,...Object.values(events.plasma??{}),...(events.probe_cycles??[]).flatMap(c=>[c.injection_time,c.ejection_time]),...Object.values(data).flatMap(a=>a.map(r=>r.time))].filter(Number.isFinite))].sort((a,b)=>a-b);times=allTimes;current=times.indexOf(defaultTime);$('timeline').max=times.length-1;$('main').hidden=false;$('status').textContent='';restoreRadianceMaximum();setupSpecies();setupCameras();setupTimeWindow();recalc();$('exportSpectra').onclick=()=>exportSpectra();$('downloadCSV').onclick=()=>exportSpectra(true);$('downloadPlot').onclick=downloadPlot;$('timeline').oninput=()=>{stop();current=Number($('timeline').value);render()};for(const [id,step] of [['prev',-1],['next',1]])$(id).onclick=()=>{stop();current=Math.max(0,Math.min(times.length-1,current+step));render()};for(const id of ['auto','xmin','xmax','intRadianceMax','calibrated','applyF','filter','yscale'])$(id).onchange=recalc;$('intRadianceMax').onchange=()=>{saveRadianceMaximum();recalc()};$('speed').onchange=()=>{wall=performance.now();origin=playbackTimes[current]};$('play').onclick=()=>{if(timer){stop();return}if(current===times.length-1)current=0;wall=performance.now();origin=playbackTimes[current];$('play').textContent='Pause ❚❚';timer=setInterval(()=>{const t=origin+(performance.now()-wall)/1000*Number($('speed').value);while(current<times.length-1&&playbackTimes[current+1]<=t)current++;render();if(current===times.length-1)stop()},50)};window.addEventListener('resize',render);$('plotINT').onmousemove=event=>{for(const tag of ['INT','EXT']){const s=state[tag];if(!s)continue;const x=s.x0+(event.offsetX-s.L)/(s.w-s.L-s.R)*(s.x1-s.x0);if(x<s.x0||x>s.x1||x<s.grid[0]||x>s.grid.at(-1))continue;let lo=0,hi=s.grid.length-1;while(lo<hi){const m=(lo+hi)>>1;if(s.grid[m]<x)lo=m+1;else hi=m}if(lo&&x-s.grid[lo-1]<s.grid[lo]-x)lo--;$('hover'+tag).textContent=`λ = ${fmt(s.grid[lo])} nm${$('applyShift').checked?' (measured '+fmt(s.r.x[lo])+' nm'+(outsideCalibration(s.grid[lo],tag)?', extrapolated':'')+')':''} · signal = ${fmt(signal(s.r,tag,lo))} ${s.unit}`};}}catch(error){$('status').textContent='Unable to load: '+error.message+'. Open in a recent version of Chrome, Edge, Firefox or Safari.';console.error(error)}}
 init();
 </script></body></html>
