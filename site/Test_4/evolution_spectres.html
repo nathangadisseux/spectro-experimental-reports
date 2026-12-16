@@ -357,13 +357,13 @@ async function downloadPlot(){
 }
 
 let exportDirectory=null;
-function displayedCSV(tag,{r,x0,x1,log},selectedTime){
+function displayedCSV(tag,{r,x0,x1,log,low,high},selectedTime){
  const e=exposure(r,tag),b=backgroundFor(r,tag),radiance=tag==='INT'&&$('calibrated').checked;
  const field=radiance?'radiance_W_m2_sr_nm':e>0?'signal_counts_per_s':'signal_counts';
  const filter=tag==='INT'?$('filter').value:'none';
  const quote=v=>'"'+(typeof v==='number'?String(v).replace('.',','):String(v??'')).replaceAll('"','""')+'"';
- const header='wavelength_nm;'+field+';selected_time_since_plasma_on_s;acquisition_time_since_plasma_on_s;integration_time_ms;background_source;selected_clock_time;acquisition_clock_time;plasma_on_clock_time;K_applied;F_applied;filter;channel';
- const metadata=[elapsedCSV(selectedTime),elapsedCSV(r.time),e>0?e*1000:'',b.file,clockStamp(selectedTime),clockStamp(r.time),clockStamp(events.plasma.on_time),+radiance,+(radiance&&$('applyF').checked),filter,tag].map(quote).join(';');
+ const header='wavelength_nm;'+field+';selected_time_since_plasma_on_s;acquisition_time_since_plasma_on_s;integration_time_ms;background_source;selected_clock_time;acquisition_clock_time;plasma_on_clock_time;K_applied;F_applied;filter;channel;x_min_nm;x_max_nm;y_scale;y_min;y_max';
+ const metadata=[elapsedCSV(selectedTime),elapsedCSV(r.time),e>0?e*1000:'',b.file,clockStamp(selectedTime),clockStamp(r.time),clockStamp(events.plasma.on_time),+radiance,+(radiance&&$('applyF').checked),filter,tag,x0,x1,log?'log':'linear',low,high].map(quote).join(';');
  const rows=[];
  r.x.forEach((x,i)=>{
   if(x<x0||x>x1)return;
@@ -371,10 +371,24 @@ function displayedCSV(tag,{r,x0,x1,log},selectedTime){
   if(Number.isFinite(y)&&(!log||y>0))rows.push(String(x).replace('.',',')+';'+String(y).replace('.',',')+';'+metadata);
  });
  if(!rows.length)return null;
- return {name:tag+'_t'+elapsedSeconds(r.time).toFixed(3).replace('.','-')+'s_'+field+'_'+filter+'.csv',text:'\ufeff'+header+'\r\n'+rows.join('\r\n')+'\r\n'};
+ return {tag,header,rows,name:tag+'_t'+elapsedSeconds(r.time).toFixed(3).replace('.','-')+'s_'+field+'_'+filter+'.csv',text:'\ufeff'+header+'\r\n'+rows.join('\r\n')+'\r\n'};
+}
+function displayedChannels(){
+ return ['INT','EXT'].filter(tag=>state[tag]).map(tag=>displayedCSV(tag,state[tag],times[current])).filter(Boolean);
 }
 function displayedFiles(){
- return ['INT','EXT'].filter(tag=>state[tag]).map(tag=>displayedCSV(tag,state[tag],times[current])).filter(Boolean);
+ const channels=displayedChannels();
+ if(channels.length<2)return channels;
+ // Each sensor keeps its own wavelength grid and acquisition metadata.
+ const [left,right]=channels;
+ const columns=c=>c.header.split(';').map(key=>c.tag+'_'+key);
+ const a=columns(left),b=columns(right);
+ const emptyA=';'.repeat(a.length-1),emptyB=';'.repeat(b.length-1);
+ const rows=[a.concat(b).join(';')];
+ for(let i=0;i<Math.max(left.rows.length,right.rows.length);i++){
+  rows.push((left.rows[i]??emptyA)+';'+(right.rows[i]??emptyB));
+ }
+ return [{name:'Test_4_INT_EXT_t'+elapsedSeconds(times[current]).toFixed(3)+'s.csv',text:'\ufeff'+rows.join('\r\n')+'\r\n'}];
 }
 function downloadFiles(files){
  for(const file of files){const url=URL.createObjectURL(new Blob([file.text],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
@@ -394,9 +408,9 @@ async function exportSpectra(downloadOnly=false){
   }
   stage='preparing CSV';
 
-  if(window.STANDALONE_REPORT){const preview=$('portableCSV');preview.hidden=false;preview.querySelector('textarea').value=files.map(file=>'# '+file.name+'\n'+file.text).join('\n\n');}
+  if(window.STANDALONE_REPORT){const preview=$('portableCSV');preview.hidden=false;preview.querySelector('textarea').value=files[0].text;}
   stage='writing files';
-  if(downloadOnly||!exportDirectory){downloadFiles(files);status.textContent=(pickerFailed?'Folder selection unavailable. ':'')+`${files.length} CSV downloads requested. If blocked, click Download CSV and allow multiple downloads.`;return}
+  if(downloadOnly||!exportDirectory){downloadFiles(files);status.textContent=(pickerFailed?'Folder selection unavailable. ':'')+`CSV download requested: ${files[0].name}`;return}
   for(const file of files){
    if(exportDirectory){const handle=await exportDirectory.getFileHandle(file.name,{create:true});const stream=await handle.createWritable();await stream.write(file.text);await stream.close()}
    else{const url=URL.createObjectURL(new Blob([file.text],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
