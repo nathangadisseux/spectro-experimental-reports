@@ -49,10 +49,14 @@ const references=JSON.parse($('spectral-references').textContent);
 // Keep experimental arrays immutable. Only the displayed x coordinates change.
 const testNumber=Number(document.body.dataset.test.split('_')[1]);
 const selectedSpecies=new Set();
+// Keep other systems and the lines within each element in catalog order.
+const displayOrder=['cn','oi','oh','nh','Na','K','Ca','Li','Mg','Mn'];
+const displayRank=new Map(displayOrder.map((id,i)=>[id,i]));
+const rankOf=g=>displayRank.get(g.element||g.id)??displayOrder.length;
 const groups=references.groups.filter(g=>
  (!g.allowed_tests||g.allowed_tests.includes(testNumber))&&
  (!references.defaults_only_tests?.includes(testNumber)||g.default_tests.includes(testNumber))
-).map(g=>({...g,...references.styles[g.species]}));
+).map(g=>({...g,...references.styles[g.species]})).sort((a,b)=>rankOf(a)-rankOf(b));
 // Group only references available for this test. Each marker keeps its own assignment.
 const speciesOptions=new Map();
 for(const g of groups){
@@ -67,7 +71,9 @@ for(const option of speciesOptions.values()){
  option.confidence=option.members.every(g=>g.confidence==='candidate')?'candidate':undefined;
 }
 const nmText=x=>Number(x.toFixed(4)).toString();
-const tentative=g=>g.confidence==='candidate'&&!g.species.includes('?')?' ?':'';
+// Label formatting is independent of the confidence reported in the tooltip.
+const plainLabels=new Set(['NH','Li','Mn']);
+const tentative=g=>g.confidence==='candidate'&&!g.species.includes('?')&&!plainLabels.has(g.element||g.species)?' ?':'';
 const groupTitle=g=>g.species+tentative(g)+(g.group?' · '+g.group:'');
 // Invert measured = air + shift(air) using the measured knots of each segment.
 const measuredKnots={},airGrids={};
