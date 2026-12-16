@@ -60,7 +60,6 @@ const groups=references.groups.filter(g=>!g.allowed_tests||g.allowed_tests.inclu
 const nmText=x=>Number(x.toFixed(4)).toString();
 const tentative=g=>g.confidence==='candidate'&&!g.species.includes('?')?' ?':'';
 const groupTitle=g=>g.species+tentative(g)+(g.group?' · '+g.group:'');
-const timeRange=g=>g.time_range_s??[g.known_frame_s,g.known_frame_s];
 // Invert measured = air + shift(air) using the measured knots of each segment.
 const measuredKnots={},airGrids={};
 for(const tag of ['INT','EXT']){
@@ -98,9 +97,10 @@ function markersFor(g,channels){
  return g.nm.map((x,i)=>({x,g,edges:g.windows_nm?.[i]}));
 }
 function allowedAt(g,tag,r){
- if(!r||g.allowed_channels&&!g.allowed_channels.includes(tag))return false;
- if(g.time_range_s||g.known_frame_s!=null){
-  const [start,end]=timeRange(g),t=elapsedSeconds(r.time);
+ if(g.allowed_channels&&!g.allowed_channels.includes(tag))return false;
+ if(!r)return Boolean(g.event&&!g.time_range_s);
+ if(g.time_range_s){
+  const [start,end]=g.time_range_s,t=elapsedSeconds(r.time);
   return t>=start&&t<=end;
  }
  return true;
@@ -128,7 +128,7 @@ function setupSpecies(){
   text.textContent=groupTitle(g);text.style.color=g.color;
   small.textContent=g.observed_nm?Object.entries(g.observed_nm).map(([k,v])=>k+' '+v.toFixed(3)+' nm').join(' · ')+' (measured)':
    g.nm.map((x,i)=>nmText(x)+(g.windows_nm?' ['+g.windows_nm[i].join('–')+']':'')).join(' · ')+' nm in air';
-  if(g.event)small.textContent+=' · '+g.allowed_channels.join('/')+' only, glue combustion at '+[...new Set(timeRange(g))].join('–')+' s';
+  if(g.event)small.textContent+=' · '+g.allowed_channels.join('/')+' only · confirmed at '+g.known_frame_s+' s';
   text.append(small);label.append(input,text);options.append(label);
  }
  function select(mode){
@@ -158,7 +158,7 @@ function updateMarkerLegend(rows){
 }
 function markerTip(m,channels){
  const {g,x,edges,positions}=m;
- const status={candidate:'Tentative identification',probable:'Probable assignment',event:'Confirmed glue-burning frame',instrument:'Instrumental signal'}[g.confidence];
+ const status={candidate:'Tentative identification',probable:'Probable assignment',event:'Reference bands · glue combustion confirmed only at '+g.known_frame_s+' s (INT)',instrument:'Instrumental signal'}[g.confidence];
  const transition=g.transition||(g.kind==='bandheads'?'Band head':g.kind==='regions'?'Characteristic maximum':'');
  const info=[groupTitle(g)+(transition?' · '+transition:''),'Instrument: '+channels.join(' / ')];
  if(positions){
