@@ -3,7 +3,7 @@
 <title>Test_1 — Spectral evolution</title>
 <style>
 :root{color-scheme:light;font:15px system-ui,sans-serif;color:#1c3045;background:#f3f6fa}body{max-width:1400px;margin:auto;padding:24px}h1{margin:0 0 8px;font-size:28px}p{line-height:1.5}.muted{color:#53667b}.controls,article{background:white;border:1px solid #dce4ee;border-radius:12px;padding:18px;margin:16px 0}.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}button,select,input[type=number]{font:inherit;padding:8px;border:1px solid #bccbdc;border-radius:6px;background:white}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #80b9ff}input[type=range]{width:100%;margin:16px 0}label{display:inline-flex;align-items:center;gap:8px}.time{font-size:24px;font-variant-numeric:tabular-nums}canvas{display:block;width:100%;height:320px}h2{font-size:19px;margin:0 0 6px}.meta{min-height:44px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}.warning{color:#875300}#status{padding:12px}footer{font-size:13px} @media(max-width:600px){body{padding:12px}canvas{height:280px}}
-.species-menu{margin-top:16px;position:relative}.species-menu summary{cursor:pointer;padding:10px;border:1px solid #bccbdc;border-radius:6px;width:fit-content}.species-options{display:grid;gap:10px;padding:14px;border:1px solid #dce4ee;border-radius:8px;max-height:340px;overflow:auto}.species-options label{align-items:flex-start}.species-options small{display:block;color:#53667b}.reference-chart{height:0}.reference-legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;margin:10px 0}.reference-legend span{border-left:4px solid;padding-left:6px}.reference-readout{min-height:24px;font-size:13px}
+.species-menu{margin-top:16px;position:relative}.species-menu summary{cursor:pointer;padding:10px;border:1px solid #bccbdc;border-radius:6px;width:fit-content}.species-options{display:grid;gap:10px;padding:14px;border:1px solid #dce4ee;border-radius:8px;max-height:340px;overflow:auto}.species-options label{align-items:flex-start}.species-options small{display:block;color:#53667b}.reference-chart{height:0}.reference-legend{min-height:18px;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;margin:10px 0}.reference-legend span{border-left:4px solid;padding-left:6px}.reference-readout{min-height:24px;font-size:13px}
 .navigation-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}.telemetry{margin-left:auto;text-align:right;display:grid;gap:6px;font-variant-numeric:tabular-nums}.telemetry span{white-space:nowrap}.experiment-status{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.state-badge{padding:7px 12px;border-radius:20px;background:#e8edf2;font-weight:600}.state-badge[data-state="on"]{background:#dcf4e5;color:#14552c}.state-badge[data-state="off"]{background:#f1e4df;color:#734326}.camera-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px}.camera-panel{margin:0}.camera-panel img{display:block;width:100%;height:360px;object-fit:contain;background:#111;border-radius:6px}.camera-panel figcaption{margin:8px 0;min-height:2.5em}.camera-panel img[hidden]{display:none}
 
 #timeline{appearance:none;-webkit-appearance:none;height:24px;padding:0;border:0;border-radius:0;background:var(--probe-track,#c7d1dc) center/calc(100% - 18px) 8px no-repeat;cursor:pointer}
@@ -28,12 +28,12 @@
 <div class="timeline-key"><span class="injected">Probe injected</span><span>Probe out</span></div>
 <div class="row"><label><input id="calibrated" type="checkbox" checked> INT: apply K (Graphite)</label><label><input id="applyF" type="checkbox" checked> INT: apply F</label><label>INT filter <select id="filter"><option value="none">None</option><option value="sg7">SG7 · 7 points, order 2</option><option value="voigt" selected>Voigt NEQAIR · Gaussian 0.750 nm</option></select></label><label>Y scale <select id="yscale"><option value="linear">Linear</option><option value="log">Logarithmic</option></select></label><label><input id="auto" type="checkbox" checked> Auto Y scale at each time</label></div>
 <div class="row" style="margin-top:14px"><label>λ min (nm) <input id="xmin" type="number" value="300" min="0" step="10" style="width:85px"></label><label>λ max (nm) <input id="xmax" type="number" value="900" step="10" style="width:85px"></label><label title="Maximum INT radiance in W·m⁻²·sr⁻¹·nm⁻¹; leave empty for automatic scaling">INT radiance max <input id="intRadianceMax" type="number" value="2" min="0" step="any" placeholder="Auto" style="width:110px"></label></div>
-<details class="species-menu"><summary>Species / systems · <span id="speciesCount">0 selected</span></summary><div class="row" style="margin:10px 0"><button id="speciesAll" type="button">Show all available species</button><button id="speciesNone" type="button">Hide all</button><button id="speciesReset" type="button">Reset to test defaults</button></div><p class="muted" id="presetNote"></p><div id="speciesOptions" class="species-options"></div></details>
-<div id="referenceLegend" class="reference-legend" aria-label="Selected species legend"></div>
+<details class="species-menu"><summary>Species / systems · <span id="speciesCount">0 selected</span></summary><div class="row" style="margin:10px 0"><button id="speciesAll" type="button">Select all candidates</button><button id="speciesNone" type="button">Hide all</button><button id="speciesReset" type="button">Reset to test defaults</button></div><p class="muted" id="presetNote"></p><div id="speciesOptions" class="species-options"></div></details>
+<div id="referenceLegend" class="reference-legend" aria-label="Visible species at this time"></div>
 
 </section>
 
-<article id="spectrumSection"><h2>Spectra</h2><div class="row"><label style="color:#006cc4"><input id="showINT" type="checkbox" checked> INT</label><label style="color:#b74916"><input id="showEXT" type="checkbox" checked> EXT</label><label><input id="applyShift" type="checkbox" checked> Apply wavelength shift</label></div><div id="markerTip" role="tooltip" hidden></div><div id="metaINT" class="meta"></div><div id="metaEXT" class="meta"></div><canvas id="plotINT" style="height:400px" role="img" aria-label="INT and EXT spectra, left INT axis and right EXT signal axis (counts/s when integration time is available)"></canvas><canvas id="referencesINT" class="reference-chart" role="img" aria-label="Spectral references, one row per species"></canvas><div id="referenceHoverINT" class="reference-readout">Select a species to show its spectral references.</div><div id="hoverINT" class="meta">Hover over the spectrum to read a value.</div><div id="hoverEXT" class="meta">Hover over the spectrum to read a value.</div></article>
+<article id="spectrumSection"><h2>Spectra</h2><div class="row"><label style="color:#006cc4"><input id="showINT" type="checkbox" checked> INT</label><label style="color:#b74916"><input id="showEXT" type="checkbox" checked> EXT</label><label><input id="applyShift" type="checkbox" checked> Apply wavelength shift</label></div><div id="markerTip" role="tooltip" hidden></div><div id="metaINT" class="meta"></div><div id="metaEXT" class="meta"></div><canvas id="plotINT" style="height:400px" role="img" aria-label="INT and EXT spectra, left INT axis and right EXT signal axis (counts/s when integration time is available)"></canvas><canvas id="referencesINT" class="reference-chart" role="img" aria-label="Spectral references, one row per species"></canvas><div id="referenceHoverINT" class="reference-readout">Only distinct features on the displayed spectra are marked.</div><div id="hoverINT" class="meta">Hover over the spectrum to read a value.</div><div id="hoverEXT" class="meta">Hover over the spectrum to read a value.</div></article>
 
 <article id="cameraSection"><h2>Camera views</h2><div id="cameraViews" class="camera-grid"></div></article>
 <div class="row"><button id="exportSpectra" type="button" title="Choose any destination folder for the CSV files">Export CSV</button><button id="downloadCSV" type="button">Download CSV</button><button id="downloadPlot" type="button">Download plot (PNG)</button><span id="exportStatus" role="status" class="muted"></span></div>
@@ -94,8 +94,8 @@ function interpolate(x,knots){
 function toAir(measured,tag){
  return measured-interpolate(measured,measuredKnots[tag]);
 }
-function displayGrid(grid,tag){
- if(!$('applyShift').checked)return grid;
+function displayGrid(grid,tag){return $('applyShift').checked?airGrid(grid,tag):grid}
+function airGrid(grid,tag){
  const cache=airGrids[tag];
  if(!cache.has(grid))cache.set(grid,grid.map(x=>toAir(x,tag)));
  return cache.get(grid);
@@ -104,33 +104,229 @@ function outsideCalibration(x,tag){
  const table=shiftTables[tag];
  return x<table[0][0]||x>table.at(-1)[0];
 }
-function markersFor(g,channels){
+function markerAt(g,i,channels){
  if(g.observed_nm){
   // The laser has no atomic reference. Show the extent of the observed positions.
   const positions=channels.map(tag=>$('applyShift').checked?toAir(g.observed_nm[tag],tag):g.observed_nm[tag]);
-  return [{g,x:positions[0],positions,edges:positions.length>1?[...positions].sort((a,b)=>a-b):null}];
+  return {g,x:positions[0],positions,edges:positions.length>1?[...positions].sort((a,b)=>a-b):null};
  }
- return g.nm.map((x,i)=>({x,g,edges:g.windows_nm?.[i]}));
+ return {x:g.nm[i],g,edges:g.windows_nm?.[i]};
 }
 function allowedAt(g,tag,r){
  if(g.allowed_channels&&!g.allowed_channels.includes(tag))return false;
- if(!r)return Boolean(g.event&&!g.time_range_s);
+ if(!r)return false;
  if(g.time_range_s){
   const [start,end]=g.time_range_s,t=elapsedSeconds(r.time);
   return t>=start&&t<=end;
  }
  return true;
 }
+// Test the native counts first. Then require contrast on the curve actually
+// drawn, including filtering, axis limits, zoom, log scale and clipping.
+const minAxisContrast=.03;
+function lowerIndex(xs,x){
+ let lo=0,hi=xs.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(xs[mid]<x)lo=mid+1;else hi=mid}
+ return lo;
+}
+function medianOf(numbers){
+ numbers.sort((a,b)=>a-b);
+ return numbers[numbers.length>>1];
+}
+function nativeProfile(tag,r){
+ const cache=derivedFor(r);
+ if(cache.profile)return cache.profile;
+ const bg=backgroundFor(r,tag).y,net=r.y.map((y,i)=>y-bg[i]);
+ // Light three-pixel smoothing for locating peaks only. Estimate noise from
+ // unsmoothed second differences in ~25 nm blocks (robust to isolated lines).
+ const y=net.map((v,i)=>.64*v+.18*((net[i-1]??v)+(net[i+1]??v)));
+ const noise=[];
+ for(let i=0;i<net.length;i+=96){
+  const diffs=[];
+  for(let j=Math.max(1,i);j<Math.min(net.length-1,i+96);j++){
+   if(r.y[j]<16380)diffs.push(Math.abs(net[j-1]-2*net[j]+net[j+1]));
+  }
+  noise.push(diffs.length<12?NaN:Math.max(1,medianOf(diffs)/1.652));
+ }
+ const floor=medianOf(noise.filter(Number.isFinite))||1;
+ return cache.profile={x:airGrid(r.x,tag),net,y,raw:r.y,noise,floor};
+}
+function channelEvidence(tag,view){
+ const {r,values,low,high,log,grid,x0,x1}=view;
+ const source=r._source||r;
+ const level=v=>log?Math.log(Math.max(low,v)/low)/Math.log(high/low):v/high;
+ const y=values.map((v,i)=>grid[i]<x0||grid[i]>x1||!Number.isFinite(v)?NaN:Math.min(1,Math.max(0,level(v))));
+ return {tag,source,native:nativeProfile(tag,source),screen:{x:airGrid(r.x,tag),y},x0,x1};
+}
+// Prominence above BOTH shoulders. A higher neighbour stops the search so
+// the wing of a strong line cannot pass for a second peak.
+function prominence({x,y},i,radius){
+ let base=-Infinity;
+ for(const dir of [-1,1]){
+  let valley=y[i];
+  for(let j=i+dir;j>=0&&j<x.length&&Math.abs(x[j]-x[i])<=radius;j+=dir){
+   if(!Number.isFinite(y[j])||y[j]>y[i]*1.025)break;
+   valley=Math.min(valley,y[j]);
+  }
+  base=Math.max(base,valley);
+ }
+ return y[i]-Math.max(0,base);
+}
+function feature(profile,from,to,radius=2.2){
+ const {x,y,raw,net,noise,floor}=profile;
+ let best=null;
+ for(let i=Math.max(1,lowerIndex(x,from));i<x.length-1&&x[i]<=to;i++){
+  if(!(y[i]>0&&y[i]>=y[i-1]&&y[i]>=y[i+1]))continue;
+  const height=prominence(profile,i,radius);
+  const sigma=Math.max(.45*floor,noise[Math.floor(i/96)]||floor);
+  if(height<Math.max(5*sigma,.08*y[i]))continue;
+  // Reject isolated hot pixels, even if they look broad after filtering.
+  if(Math.max(net[i-1],net[i+1])<y[i]-.84*height)continue;
+  const clipped=raw[i]>=16380;
+  if(clipped){
+   let a=i,b=i;
+   while(raw[a-1]>=16380)a--;
+   while(raw[b+1]>=16380)b++;
+   if(x[b]-x[a]>Math.min(radius,3.8))continue;
+  }
+  if(!best||height>best.height)best={x:x[i],height,clipped};
+ }
+ return best;
+}
+function visiblePeak(channel,peak,radius){
+ const {screen:{x,y}}=channel;
+ let best=null;
+ for(let i=Math.max(1,lowerIndex(x,peak.x-.55));i<x.length-1&&x[i]<=peak.x+.55;i++){
+  if(!(y[i]>0&&y[i]>=y[i-1]&&y[i]>=y[i+1]))continue;
+  const contrast=prominence(channel.screen,i,radius);
+  if(contrast>=minAxisContrast&&(!best||contrast>best.contrast))best={...peak,contrast,index:i};
+ }
+ return best;
+}
+// Molecular systems need shape evidence beyond a single coincident line.
+// All tests use the current acquisition only, including companion features.
+function bandEvidence(g,j,ch){
+ const x=g.nm[j],find=(a,b,r)=>feature(ch.native,a,b,r);
+ if(g.id==='c2glue'||g.id==='c2cork'){
+  const main=find(515.95,516.84,3.3),blue=find(473.02,474.02,2.4),red=find(562.85,563.94,2.5);
+  if(!main||main.clipped||!(find(512.25,513.45,2.2)||blue&&red))return null;
+  return [blue,main,red][j];
+ }
+ if(g.id==='oh'){
+  const a=find(306.15,307.25,1.9),b=find(308.7,309.85,2.4);
+  return a&&b?(a.height>b.height?a:b):null;
+ }
+ if(g.id==='nh')return find(335.53,336.48,1.8);
+ if(g.id==='cn'){
+  // Violet sequences extend to the blue. Exclude the neighbouring
+  // N₂⁺ 356.3 and Ca I 422.67 peaks from the respective search regions.
+  const [a,b]=[[357.15,359.55],[384.5,388.65],[414.65,421.95]][j];
+  const head=find(a,b,7);
+  if(!head)return null;
+  const {x:xs,y}=ch.native;
+  const start=lowerIndex(xs,a-.6),end=lowerIndex(xs,b+.1);
+  const base=y[lowerIndex(xs,head.x)]-head.height;
+  const raised=y.slice(start,end).filter(v=>v>base+head.height*.17).length;
+  return raised>=6?head:null;
+ }
+ if(g.id==='n2p'){
+  const primary=find(390.83,391.72,2.5),secondary=find(427.1,428.12,2.6);
+  if(!primary&&!secondary)return null;
+  return [find(355.86,356.65,1.9),primary,find(423.05,423.88,1.8),secondary][j];
+ }
+ return find(x-.46,x+.46,2.5);
+}
+// Broad envelopes need a raised median over several nm on both curves.
+// Narrow atomic peaks by themselves do not establish CaOH / CaO.
+function broadEvidence(g,j,ch){
+ const [a,b]=g.windows_nm[j],center=g.nm[j],w=(b-a)*.16;
+ const {raw,x}=ch.native;
+ if(raw.slice(lowerIndex(x,center-w),lowerIndex(x,center+w)).some(v=>v>=16380))return null;
+ function contrast({x,y}){
+  const med=c=>{
+   const samples=y.slice(lowerIndex(x,c-w),lowerIndex(x,c+w)).filter(Number.isFinite);
+   return samples.length>=w*5?medianOf(samples):NaN;
+  };
+  return med(center)-Math.max(med(a),med(b));
+ }
+ const native=contrast(ch.native),screen=contrast(ch.screen);
+ return native>6*ch.native.floor&&screen>=minAxisContrast?{x:center,contrast:screen}:null;
+}
+// A bounded, clipped peak still has visible sides, but no measurable apex.
+// Keep one reference for that feature, never a set of lines inside a plateau.
+function clippedFeature(g,ch,target,tol){
+ const {raw,x,y,floor}=ch.native;
+ const i=lowerIndex(x,target);
+ const k=[i,i-1].find(j=>raw[j]>=16380&&Math.abs(x[j]-target)<=tol);
+ if(k===undefined)return null;
+ let a=k,b=k;
+ while(raw[a-1]>=16380)a--;
+ while(raw[b+1]>=16380)b++;
+ if(a===b&&Math.max(ch.native.net[a-1],ch.native.net[b+1])<.2*ch.native.net[k])return null;
+ const cn=g.id==='cn',sodium=g.id==='na';
+ if(x[b]-x[a]>(cn?12:sodium?10:2.2))return null;
+ if(cn&&x[b]>target+3.5)return null;
+ const radius=cn?6:2.3;
+ function depth(profile){
+  const lo=lowerIndex(profile.x,x[a]-radius),hi=lowerIndex(profile.x,x[b]+radius);
+  const mid=lowerIndex(profile.x,(x[a]+x[b])/2);
+  if(mid<=lo||mid>=hi||!Number.isFinite(profile.y[mid]))return 0;
+  let left=profile.y[mid],right=left;
+  for(let j=mid-1;j>=lo&&Number.isFinite(profile.y[j]);j--)left=Math.min(left,profile.y[j]);
+  for(let j=mid+1;j<hi&&Number.isFinite(profile.y[j]);j++)right=Math.min(right,profile.y[j]);
+  return profile.y[mid]-Math.max(0,left,right);
+ }
+ const contrast=depth(ch.screen);
+ if(depth(ch.native)<Math.max(.15*y[k],5*floor)||contrast<minAxisContrast)return null;
+ return {index:lowerIndex(ch.screen.x,(x[a]+x[b])/2),x:x[a],contrast,clipped:true};
+}
+function detectMember(g,ch){
+ const hits=new Map();
+ if(!allowedAt(g,ch.tag,ch.source))return hits;
+ const laser=g.observed_nm,targets=laser?[toAir(laser[ch.tag],ch.tag)]:g.nm;
+ const matched=new Map();
+ targets.forEach((x,j)=>{
+  const marker=laser&&!$('applyShift').checked?laser[ch.tag]:x;
+  if(marker<ch.x0||marker>ch.x1)return;
+  if(g.kind==='regions'){
+   const v=broadEvidence(g,j,ch);if(v)hits.set(j,v);
+   return;
+  }
+  const band=g.kind==='bandheads',radius=g.id==='cn'?7:band?3.3:laser?3:2.4;
+  const tol=laser ? .78 : ch.tag==='INT'&&x<400 ? .56 : .41;
+  let hit=(!band||g.id==='cn')&&clippedFeature(g,ch,x,tol);
+  if(!hit){
+   const peak=band?bandEvidence(g,j,ch):feature(ch.native,x-tol,x+tol,radius);
+   if(peak)hit=visiblePeak(ch,peak,radius);
+  }
+  if(!hit)return;
+  // One resolved maximum maps to a single reference. Do not light up
+  // all members of a doublet or triplet for the same unresolved peak.
+  const distance=Math.abs(hit.x-x),old=matched.get(hit.index);
+  if(!old||distance<old.distance)matched.set(hit.index,{j,distance,hit});
+ });
+ for(const {j,hit} of matched.values())hits.set(j,hit);
+ return hits;
+}
 let liveRows=[];
 function annotationRows(){return liveRows}
-function markerRows(records,visible){
+function markerRows(views){
  const rows=[];
+ if(!selectedSpecies.size)return rows;
+ const channels=Object.entries(views).filter(([,view])=>view).map(([tag,view])=>channelEvidence(tag,view));
  for(const g of speciesOptions.values()){
   if(!selectedSpecies.has(g.id))continue;
   const markers=[];
   for(const member of g.members){
-   const channels=visible.filter(tag=>allowedAt(member,tag,records[tag]));
-   if(channels.length)for(const m of markersFor(member,channels))markers.push({...m,channels});
+   const detections=channels.map(ch=>[ch.tag,detectMember(member,ch)]);
+   const count=member.observed_nm?1:member.nm.length;
+   for(let j=0;j<count;j++){
+    const hits=detections.filter(([,indices])=>indices.has(j));
+    if(!hits.length)continue;
+    const tags=hits.map(([tag])=>tag);
+    const m=markerAt(member,j,tags);
+    markers.push({...m,channels:tags,evidence:Object.fromEntries(hits.map(([tag,indices])=>[tag,indices.get(j)]))});
+   }
   }
   if(markers.length)rows.push({g,markers});
  }
@@ -143,7 +339,7 @@ function referenceText(g){
  return text;
 }
 function setupSpecies(){
- $('presetNote').textContent='Fixed references for the whole injection. Shaded bands are indicative. Hover for assignment and confidence.';
+ $('presetNote').textContent='Select candidates to check at each acquisition. Only distinct features in the visible curves are marked. Hover for the sensor and confidence. A match does not prove composition.';
  const options=$('speciesOptions');
  for(const g of speciesOptions.values()){
   const label=document.createElement('label'),input=document.createElement('input'),text=document.createElement('span'),small=document.createElement('small');
@@ -169,21 +365,28 @@ function setupSpecies(){
 }
 function updateMarkerLegend(rows){
  const legend=$('referenceLegend');
- const key=rows.map(({g})=>g.id).join(',')+'|'+selectedSpecies.size+'|'+$('applyShift').checked;
+ $('referenceHoverINT').textContent=rows.length?'Hover over a marker to see which sensor detected the feature.':'No distinct selected features in this view.';
+ const instruments=markers=>['INT','EXT'].filter(tag=>markers.some(m=>m.channels.includes(tag))).join(' + ');
+ const key=rows.map(({g,markers})=>g.id+instruments(markers)).join(',')+'|'+selectedSpecies.size+'|'+$('applyShift').checked;
  if(legend.dataset.key===key)return;
  legend.dataset.key=key;
- $('speciesCount').textContent=rows.length+' active / '+selectedSpecies.size+' selected';
+ $('speciesCount').textContent=rows.length+' visible / '+selectedSpecies.size+' selected';
  legend.replaceChildren();
- for(const {g} of rows){
-  const item=document.createElement('span');item.textContent=groupTitle(g);item.style.borderColor=g.color;legend.append(item);
+ for(const {g,markers} of rows){
+  const item=document.createElement('span');item.textContent=groupTitle(g);item.style.borderColor=g.color;
+  item.title=groupTitle(g)+' · '+instruments(markers);legend.append(item);
  }
- $('referenceHoverINT').textContent=rows.length?'Hover over a marker or reference row for details.':'No active markers at this time.';
 }
 function markerTip(m,channels){
  const {g,x,edges,positions}=m;
  const status={candidate:'Tentative identification',probable:'Probable assignment',event:'Reference bands · glue combustion confirmed only at '+g.known_frame_s+' s (INT)',instrument:'Instrumental signal'}[g.confidence];
  const transition=g.transition||(g.kind==='bandheads'?'Band head':g.kind==='regions'?'Characteristic maximum':'');
  const info=[groupTitle(g)+(transition?' · '+transition:''),'Instrument: '+channels.join(' / ')];
+ for(const tag of channels){
+  const hit=m.evidence?.[tag];
+  if(hit)info.push(tag+' contrast: '+(hit.contrast*100).toFixed(1)+'% of axis'+(hit.clipped?' · saturated, center unresolved':''));
+ }
+ if(g.nm.some(w=>w!==x&&Math.abs(w-x)<.6))info.push('Close components may be unresolved.');
  if(positions){
   channels.forEach((tag,i)=>info.push(tag+' measured: '+g.observed_nm[tag].toFixed(3)+' nm · displayed: '+positions[i].toFixed(4)+' nm'));
  }else{
@@ -203,7 +406,10 @@ function markerTip(m,channels){
 }
 function bindMarkerHover(canvas,rows,X,L,w,R,T,bottom,isStrip){
  const tip=$('markerTip');
- const hide=()=>{tip.hidden=true};
+ const hide=()=>{
+  if(!tip.hidden)$('referenceHoverINT').textContent='Hover over a marker to see which sensor detected the feature.';
+  tip.hidden=true;
+ };
  canvas.onmouseleave=hide;
  canvas.addEventListener('pointermove',event=>{
   const px=event.offsetX,py=event.offsetY;
@@ -227,7 +433,7 @@ function bindMarkerHover(canvas,rows,X,L,w,R,T,bottom,isStrip){
   tip.hidden=false;
   tip.style.left=Math.max(4,Math.min(event.clientX+14,innerWidth-tip.offsetWidth-8))+'px';
   tip.style.top=Math.max(4,Math.min(event.clientY+14,innerHeight-tip.offsetHeight-8))+'px';
-  $('referenceHoverINT').textContent=groupTitle(m.g)+' · '+(m.positions?m.positions.map(nmText).join(' / '):'Air · '+nmText(m.x))+' nm';
+  $('referenceHoverINT').textContent=groupTitle(m.g)+' · '+channels.join(' / ')+' · '+(m.positions?m.positions.map(nmText).join(' / '):'Air · '+nmText(m.x))+' nm';
  },{signal:markerListeners.signal});
 }
 let markerListeners;
@@ -337,13 +543,22 @@ function signal(r,tag,i){
  const counts=(filtered?sgCounts(r)[i]:r.y[i])-(filtered?sgCounts(b)[i]:b.y[i]);
  return counts*factor(r,tag);
 }
-function bounds(tag,record=null){
+function curveBounds(grid,values,x0,x1){
  let low=0,high=0,positive=Infinity;
- for(const source of record?[record]:data[tag]){const r=viewRecord(source,tag),grid=displayGrid(r.x,tag);for(let i=0;i<grid.length;i++){
-  if(grid[i]<Number($('xmin').value)||grid[i]>Number($('xmax').value))continue;
-  const y=signal(r,tag,i);if(!Number.isFinite(y))continue;
+ for(let i=0;i<grid.length;i++){
+  const y=values[i];
+  if(grid[i]<x0||grid[i]>x1||!Number.isFinite(y))continue;
   low=Math.min(low,y);high=Math.max(high,y);if(y>0)positive=Math.min(positive,y);
  }
+ return [low,high,positive];
+}
+function bounds(tag){
+ let low=0,high=0,positive=Infinity;
+ const x0=Number($('xmin').value),x1=Number($('xmax').value);
+ for(const source of data[tag]){
+  const r=viewRecord(source,tag),grid=displayGrid(r.x,tag);
+  const [lo,hi,p]=curveBounds(grid,grid.map((_,i)=>signal(r,tag,i)),x0,x1);
+  low=Math.min(low,lo);high=Math.max(high,hi);positive=Math.min(positive,p);
  }
  return [low,high,positive];
 }
@@ -361,18 +576,31 @@ function saveRadianceMaximum(){
  try{localStorage.setItem(radianceStorageKey,JSON.stringify({value:input.value,defaultValue:input.defaultValue}))}catch(error){}
 }
 let limits={};function recalc(){$('applyF').disabled=!$('calibrated').checked||calibration.transfer_fallback===true||calibration.available===false;$('intRadianceMax').disabled=!$('calibrated').checked;for(const tag of ['INT','EXT'])limits[tag]=$('auto').checked?[0,0,Infinity]:bounds(tag);render()}
+// The marker detector, plot and PNG use the very same sampled curve and axis limits.
+function plotView(tag,r,x0,x1,log){
+  if(!r)return null;
+  const grid=displayGrid(r.x,tag),values=grid.map((_,i)=>signal(r,tag,i));
+  let [low,high,positive]=$('auto').checked?curveBounds(grid,values,x0,x1):limits[tag];
+  if(log&&(!Number.isFinite(positive)||high<=0))return null;
+  if(log){low=10**Math.floor(Math.log10(positive));high=10**Math.ceil(Math.log10(high));if(high<=low)high=low*10}
+  else{low=0;high=high>0?high*1.06:1}
+  const manualMax=tag==='INT'&&$('calibrated').checked?Number($('intRadianceMax').value):NaN;
+  if(Number.isFinite(manualMax)&&manualMax>0){high=manualMax;if(log&&low>=high)low=high/10}
+  return {r,grid,values,low,high,x0,x1,log};
+}
 function drawCombined(records,options={}){
  const canvas=options.canvas||$('plotINT'),ctx=canvas.getContext('2d'),w=options.width||canvas.clientWidth,h=options.height||canvas.clientHeight,dpr=options.scale||devicePixelRatio||1;
  canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);ctx.font='12px system-ui';
  const L=85,R=85,T=options.export?76:52,B=48,x0=Number($('xmin').value),x1=Number($('xmax').value),log=$('yscale').value==='log';
  if(!options.export)for(const tag of ['INT','EXT'])delete state[tag];
- if(!Number.isFinite(x0)||!Number.isFinite(x1)||x1<=x0){$('referencesINT').style.height='0px';ctx.fillText('Maximum wavelength must be greater than minimum wavelength.',L,70);return}
+ if(!Number.isFinite(x0)||!Number.isFinite(x1)||x1<=x0){drawMarkers(ctx,[],()=>0,L,R,w,T,h-B,options);ctx.fillText('Maximum wavelength must be greater than minimum wavelength.',L,70);return}
  const X=x=>L+(x-x0)/(x1-x0)*(w-L-R),transform=y=>log?Math.log10(y):y;
  const visible=['INT','EXT'].filter(tag=>$('show'+tag).checked&&data[tag].length);
  ctx.fillStyle='#30465c';
  for(let i=0;i<=5;i++){const x=x0+(x1-x0)*i/5;ctx.textAlign='center';ctx.fillText(fmt(x),X(x),h-B+20)}
  ctx.fillText($('applyShift').checked?'Wavelength in air (nm)':'Measured wavelength (nm)',(L+w-R)/2,h-6);
- drawMarkers(ctx,markerRows(records,visible),X,L,R,w,T,h-B,options);
+ const views=Object.fromEntries(visible.map(tag=>[tag,plotView(tag,viewRecord(records[tag],tag),x0,x1,log)]));
+ drawMarkers(ctx,markerRows(views),X,L,R,w,T,h-B,options);
  if(options.export){
   const entries=visible.map(tag=>({label:tag==='INT'?'INT — internal sensor':'EXT — external sensor',color:tag==='INT'?'#006cc4':'#b74916'}));
   const itemWidth=220,start=(w-entries.length*itemWidth)/2;
@@ -382,17 +610,13 @@ function drawCombined(records,options={}){
  }
  let drawn=0;
  for(const tag of visible){
-  const r=viewRecord(records[tag],tag),color=tag==='INT'?'#006cc4':'#b74916';
+  const r=views[tag]?.r,color=tag==='INT'?'#006cc4':'#b74916';
   const unit=tag==='INT'&&$('calibrated').checked?'W·m⁻²·sr⁻¹·nm⁻¹':r&&exposure(r,tag)?'counts/s':'counts';
   ctx.fillStyle=color;ctx.textAlign=tag==='INT'?'left':'right';
   ctx.fillText(tag+' · '+(tag==='INT'&&$('calibrated').checked?'Radiance':'Signal')+' ('+unit+')'+(log?' · log':''),tag==='INT'?L:w-R,tag==='INT'?16:34);
-  if(!r)continue;
-  let [low,high,positive]=$('auto').checked?bounds(tag,r):limits[tag];
-  if(log&&(!Number.isFinite(positive)||high<=0))continue;
-  if(log){low=10**Math.floor(Math.log10(positive));high=10**Math.ceil(Math.log10(high));if(high<=low)high=low*10}
-  else{low=0;high=high>0?high*1.06:1}
-  const manualMax=tag==='INT'&&$('calibrated').checked?Number($('intRadianceMax').value):NaN;
-  if(Number.isFinite(manualMax)&&manualMax>0){high=manualMax;if(log&&low>=high)low=high/10}
+  const view=views[tag];
+  if(!view)continue;
+  const {low,high,grid,values}=view;
   const Y=y=>h-B-(transform(y)-transform(low))/(transform(high)-transform(low))*(h-T-B);
   for(let i=0;i<=5;i++){
    const y=log?10**(Math.log10(low)+(Math.log10(high)-Math.log10(low))*i/5):low+(high-low)*i/5;
@@ -401,8 +625,7 @@ function drawCombined(records,options={}){
   }
   ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(tag==='INT'?L:w-R,T);ctx.lineTo(tag==='INT'?L:w-R,h-B);ctx.stroke();
   ctx.save();ctx.beginPath();ctx.rect(L,T,w-L-R,h-T-B);ctx.clip();ctx.strokeStyle=color;ctx.lineWidth=1.3;ctx.setLineDash([]);ctx.beginPath();let connected=false;
-  const grid=displayGrid(r.x,tag);
-  grid.forEach((x,i)=>{const y=signal(r,tag,i);if(!Number.isFinite(y)||(log&&y<=0)){connected=false;return}if(!connected)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));connected=true});
+  grid.forEach((x,i)=>{const y=values[i];if(!Number.isFinite(y)||(log&&y<=0)){connected=false;return}if(!connected)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));connected=true});
   ctx.stroke();ctx.restore();if(!options.export)state[tag]={r,grid,unit,x0,x1,L,R,w,low,high,log};drawn++;
  }
  if(!drawn){ctx.fillStyle='#30465c';ctx.textAlign='center';ctx.fillText(!visible.length?'Enable INT or EXT to show a spectrum.':log?'No positive data at this time.':'No acquisition at this time.',w/2,h/2)}
@@ -612,6 +835,6 @@ async function exportSpectra(downloadOnly=false){
  finally{button.disabled=false}
 }
 
-async function init(){try{const bytes=Uint8Array.from(atob($('payload').textContent.trim()),c=>c.charCodeAt(0));const decoded=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());events=decoded.events??events;if(!Number.isFinite(events.plasma?.on_time))throw new Error('Missing plasma activation time: cannot define t = 0 s');cameras=decoded.cameras??[];telemetry=decoded.telemetry??{};data=decoded.series;backgrounds=decoded.backgrounds;for(const [tag,x] of Object.entries(decoded.grids??{})){for(const r of data[tag])r.x=x;const b=backgrounds[tag];if(b){b.x=x;for(const mean of Object.values(b.by_exposure??{}))mean.x=x}}calibration=decoded.calibration;scanConfig=decoded.scan;if(calibration.available===false){$('calibrated').checked=false;$('calibrated').disabled=true;$('calibrated').title='Saved calibration is not available for this test'}for(const tag of ['INT','EXT']){const toggle=$('show'+tag);toggle.disabled=!data[tag].length;toggle.checked=!!data[tag].length;toggle.onchange=render;}allTimes=[...new Set([windowStart,injection,ejection,windowEnd,defaultTime,...Object.values(events.plasma??{}),...(events.probe_cycles??[]).flatMap(c=>[c.injection_time,c.ejection_time]),...Object.values(data).flatMap(a=>a.map(r=>r.time))].filter(Number.isFinite))].sort((a,b)=>a-b);times=allTimes;current=times.indexOf(defaultTime);$('timeline').max=times.length-1;$('main').hidden=false;$('status').textContent='';restoreRadianceMaximum();setupSpecies();setupCameras();setupTimeWindow();recalc();$('exportSpectra').onclick=()=>exportSpectra();$('downloadCSV').onclick=()=>exportSpectra(true);$('downloadPlot').onclick=downloadPlot;$('timeline').oninput=()=>{stop();current=Number($('timeline').value);render()};for(const [id,step] of [['prev',-1],['next',1]])$(id).onclick=()=>{stop();current=Math.max(0,Math.min(times.length-1,current+step));render()};for(const id of ['auto','xmin','xmax','intRadianceMax','calibrated','applyF','filter','yscale'])$(id).onchange=recalc;$('intRadianceMax').onchange=()=>{saveRadianceMaximum();recalc()};$('speed').onchange=()=>{wall=performance.now();origin=playbackTimes[current]};$('play').onclick=()=>{if(timer){stop();return}if(current===times.length-1)current=0;wall=performance.now();origin=playbackTimes[current];$('play').textContent='Pause ❚❚';timer=setInterval(()=>{const t=origin+(performance.now()-wall)/1000*Number($('speed').value);while(current<times.length-1&&playbackTimes[current+1]<=t)current++;render();if(current===times.length-1)stop()},50)};window.addEventListener('resize',render);$('plotINT').onmousemove=event=>{for(const tag of ['INT','EXT']){const s=state[tag];if(!s)continue;const x=s.x0+(event.offsetX-s.L)/(s.w-s.L-s.R)*(s.x1-s.x0);if(x<s.x0||x>s.x1||x<s.grid[0]||x>s.grid.at(-1))continue;let lo=0,hi=s.grid.length-1;while(lo<hi){const m=(lo+hi)>>1;if(s.grid[m]<x)lo=m+1;else hi=m}if(lo&&x-s.grid[lo-1]<s.grid[lo]-x)lo--;$('hover'+tag).textContent=`λ = ${fmt(s.grid[lo])} nm${$('applyShift').checked?' (measured '+fmt(s.r.x[lo])+' nm'+(outsideCalibration(s.grid[lo],tag)?', extrapolated':'')+')':''} · signal = ${fmt(signal(s.r,tag,lo))} ${s.unit}`};}}catch(error){$('status').textContent='Unable to load: '+error.message+'. Open in a recent version of Chrome, Edge, Firefox or Safari.';console.error(error)}}
+async function init(){try{const bytes=Uint8Array.from(atob($('payload').textContent.trim()),c=>c.charCodeAt(0));const decoded=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());events=decoded.events??events;if(!Number.isFinite(events.plasma?.on_time))throw new Error('Missing plasma activation time: cannot define t = 0 s');cameras=decoded.cameras??[];telemetry=decoded.telemetry??{};data=decoded.series;backgrounds=decoded.backgrounds;for(const [tag,x] of Object.entries(decoded.grids??{})){for(const r of data[tag])r.x=x;const b=backgrounds[tag];if(b){b.x=x;for(const mean of Object.values(b.by_exposure??{}))mean.x=x}}calibration=decoded.calibration;scanConfig=decoded.scan;if(calibration.available===false){$('calibrated').checked=false;$('calibrated').disabled=true;$('calibrated').title='Saved calibration is not available for this test'}for(const tag of ['INT','EXT']){const toggle=$('show'+tag);toggle.disabled=!data[tag].length;toggle.checked=!!data[tag].length;toggle.onchange=render;}allTimes=[...new Set([windowStart,injection,ejection,windowEnd,defaultTime,...Object.values(events.plasma??{}),...(events.probe_cycles??[]).flatMap(c=>[c.injection_time,c.ejection_time]),...Object.values(data).flatMap(a=>a.map(r=>r.time))].filter(Number.isFinite))].sort((a,b)=>a-b);times=allTimes;current=times.indexOf(defaultTime);$('timeline').max=times.length-1;$('main').hidden=false;$('status').textContent='';restoreRadianceMaximum();setupSpecies();setupCameras();setupTimeWindow();recalc();$('exportSpectra').onclick=()=>exportSpectra();$('downloadCSV').onclick=()=>exportSpectra(true);$('downloadPlot').onclick=downloadPlot;$('timeline').oninput=()=>{stop();current=Number($('timeline').value);render()};for(const [id,step] of [['prev',-1],['next',1]])$(id).onclick=()=>{stop();current=Math.max(0,Math.min(times.length-1,current+step));render()};for(const id of ['auto','xmin','xmax','intRadianceMax','calibrated','applyF','filter','yscale'])$(id).onchange=recalc;$('intRadianceMax').onchange=()=>{saveRadianceMaximum();recalc()};$('speed').onchange=()=>{wall=performance.now();origin=playbackTimes[current]};$('play').onclick=()=>{if(timer){stop();return}if(current===times.length-1)current=0;wall=performance.now();origin=playbackTimes[current];$('play').textContent='Pause ❚❚';timer=setInterval(()=>{const t=origin+(performance.now()-wall)/1000*Number($('speed').value);const previous=current;while(current<times.length-1&&playbackTimes[current+1]<=t)current++;if(current!==previous)render();if(current===times.length-1)stop()},50)};window.addEventListener('resize',render);$('plotINT').onmousemove=event=>{for(const tag of ['INT','EXT']){const s=state[tag];if(!s)continue;const x=s.x0+(event.offsetX-s.L)/(s.w-s.L-s.R)*(s.x1-s.x0);if(x<s.x0||x>s.x1||x<s.grid[0]||x>s.grid.at(-1))continue;let lo=0,hi=s.grid.length-1;while(lo<hi){const m=(lo+hi)>>1;if(s.grid[m]<x)lo=m+1;else hi=m}if(lo&&x-s.grid[lo-1]<s.grid[lo]-x)lo--;$('hover'+tag).textContent=`λ = ${fmt(s.grid[lo])} nm${$('applyShift').checked?' (measured '+fmt(s.r.x[lo])+' nm'+(outsideCalibration(s.grid[lo],tag)?', extrapolated':'')+')':''} · signal = ${fmt(signal(s.r,tag,lo))} ${s.unit}`};}}catch(error){$('status').textContent='Unable to load: '+error.message+'. Open in a recent version of Chrome, Edge, Firefox or Safari.';console.error(error)}}
 init();
 </script></body></html>
