@@ -123,7 +123,7 @@ function allowedAt(g,tag,r){
 }
 // Test the native counts first. Then require contrast on the curve actually
 // drawn, including filtering, axis limits, zoom, log scale and clipping.
-const minAxisContrast=.03;
+const minAxisContrast=.02;
 function lowerIndex(xs,x){
  let lo=0,hi=xs.length;
  while(lo<hi){const mid=(lo+hi)>>1;if(xs[mid]<x)lo=mid+1;else hi=mid}
@@ -133,10 +133,34 @@ function medianOf(numbers){
  numbers.sort((a,b)=>a-b);
  return numbers[numbers.length>>1];
 }
+// Some background-subtracted acquisitions retain a four-pixel readout pattern.
+// Estimate it independently in three wavelength ranges. Only remove the common
+// zero-mean pattern from the detection copy, never from the plot or CSV.
+function removeReadoutPattern(net,raw){
+ const blocks=[];
+ for(let start=0;start<net.length;start+=Math.ceil(net.length/3)){
+  const residuals=[[],[],[],[]];
+  const end=Math.min(net.length-2,start+Math.ceil(net.length/3));
+  for(let i=Math.max(start,2);i<end;i++){
+   if(raw.slice(Math.max(0,i-3),i+4).some(v=>v>=16380))continue;
+   const local=(net[i-2]+2*net[i-1]+2*net[i]+2*net[i+1]+net[i+2])/8;
+   residuals[i%4].push(net[i]-local);
+  }
+  if(residuals.some(a=>a.length<40))continue;
+  const phase=residuals.map(medianOf),mean=phase.reduce((a,b)=>a+b,0)/4;
+  blocks.push(phase.map(v=>v-mean));
+ }
+ if(blocks.length<2)return;
+ const phase=blocks[0].map((_,j)=>medianOf(blocks.map(block=>block[j])));
+ const amplitude=Math.max(...phase)-Math.min(...phase);
+ if(amplitude<4||blocks.some(block=>block.some((v,j)=>Math.abs(v-phase[j])>.3*amplitude)))return;
+ for(let i=0;i<net.length;i++)net[i]-=phase[i%4];
+}
 function nativeProfile(tag,r){
  const cache=derivedFor(r);
  if(cache.profile)return cache.profile;
  const bg=backgroundFor(r,tag).y,net=r.y.map((y,i)=>y-bg[i]);
+ removeReadoutPattern(net,r.y);
  // Light three-pixel smoothing for locating peaks only. Estimate noise from
  // unsmoothed second differences in ~25 nm blocks (robust to isolated lines).
  const y=net.map((v,i)=>.64*v+.18*((net[i-1]??v)+(net[i+1]??v)));
@@ -148,8 +172,24 @@ function nativeProfile(tag,r){
   }
   noise.push(diffs.length<12?NaN:Math.max(1,medianOf(diffs)/1.652));
  }
- const floor=medianOf(noise.filter(Number.isFinite))||1;
- return cache.profile={x:airGrid(r.x,tag),net,y,raw:r.y,noise,floor};
+ // A lag of four pixels also captures correlated noise missed by second
+ // differences. Subsample it over the detector, away from clipped pixels.
+ const lag=[];
+ for(let i=4;i<net.length;i+=5){
+  if(r.y[i]<16380&&r.y[i-4]<16380)lag.push(Math.abs(net[i]-net[i-4]));
+ }
+ const floor=Math.max(medianOf(noise.filter(Number.isFinite))||1,(medianOf(lag)||0)/.954);
+ // Avoid magnifying a noise-only acquisition into apparent emissions.
+ // Require two adjacent pixels above a local flank somewhere in the
+ // measured range. The pyrometer alone is not evidence of plasma emission.
+ const x=airGrid(r.x,tag);
+ let structured=false;
+ for(let i=12;i<x.length-13;i++){
+  if(x[i]<285||x[i]>900||Math.abs(x[i]-636)<4)continue;
+  const flank=Math.max(y[i-12],y[i+12]);
+  if(Math.min(y[i],y[i+1])-flank>6*floor){structured=true;break}
+ }
+ return cache.profile={x,net,y,raw:r.y,noise,floor,structured};
 }
 function channelEvidence(tag,view){
  const {r,values,low,high,log,grid,x0,x1}=view;
@@ -172,16 +212,33 @@ function prominence({x,y},i,radius){
  }
  return y[i]-Math.max(0,base);
 }
+// Valleys alone exaggerate random fluctuations, especially when the whole
+// spectrum is dark and auto-scaled. Compare the supported peak with typical
+// flanks, not just their lowest pixels. Use the higher side for a sloping base.
+function supportedPeak(profile,i,radius,sigma){
+ const {x,y,net}=profile;
+ let base=0;
+ for(const dir of [-1,1]){
+  const side=[];
+  for(let k=i+dir;k>=0&&k<x.length&&Math.abs(x[k]-x[i])<=radius;k+=dir){
+   if(Math.abs(x[k]-x[i])>=.75)side.push(y[k]);
+  }
+  if(side.length<3)return false;
+  base=Math.max(base,side.sort((a,b)=>a-b)[Math.floor(side.length*.25)]);
+ }
+ const excess=y[i]-base;
+ const support=Math.max(net[i-1],net[i+1])-base;
+ return excess>=3.8*sigma&&support>=Math.max(1.5*sigma,.15*excess);
+}
 function feature(profile,from,to,radius=2.2){
- const {x,y,raw,net,noise,floor}=profile;
+ const {x,y,raw,noise,floor}=profile;
  let best=null;
  for(let i=Math.max(1,lowerIndex(x,from));i<x.length-1&&x[i]<=to;i++){
   if(!(y[i]>0&&y[i]>=y[i-1]&&y[i]>=y[i+1]))continue;
   const height=prominence(profile,i,radius);
-  const sigma=Math.max(.45*floor,noise[Math.floor(i/96)]||floor);
-  if(height<Math.max(5*sigma,.08*y[i]))continue;
-  // Reject isolated hot pixels, even if they look broad after filtering.
-  if(Math.max(net[i-1],net[i+1])<y[i]-.84*height)continue;
+  const sigma=Math.max(.95*floor,noise[Math.floor(i/96)]||floor);
+  if(height<Math.max(4*sigma,.04*y[i]))continue;
+  if(!supportedPeak(profile,i,radius,sigma))continue;
   const clipped=raw[i]>=16380;
   if(clipped){
    let a=i,b=i;
@@ -199,12 +256,51 @@ function visiblePeak(channel,peak,radius){
  for(let i=Math.max(1,lowerIndex(x,peak.x-.55));i<x.length-1&&x[i]<=peak.x+.55;i++){
   if(!(y[i]>0&&y[i]>=y[i-1]&&y[i]>=y[i+1]))continue;
   const contrast=prominence(channel.screen,i,radius);
-  if(contrast>=minAxisContrast&&(!best||contrast>best.contrast))best={...peak,contrast,index:i};
+  if(contrast>=minAxisContrast&&(!best||contrast>best.contrast)){
+   // A manual Y limit can merge the tops of neighbouring components.
+   let index=i;
+   while(index>0&&y[index-1]===y[i])index--;
+   best={...peak,contrast,index};
+  }
  }
  return best;
 }
 // Molecular systems need shape evidence beyond a single coincident line.
 // All tests use the current acquisition only, including companion features.
+// Test the envelope of each CN sequence separately. Its blue wing can rise
+// across many pixels without an isolated maximum at the tabulated head.
+function cnEnvelope(j,ch){
+ const [a,b,left,right]=[
+  [357.1,359.6,352.3,361.8],
+  [384.0,388.7,380.4,390.9],
+  [414.5,421.8,411.3,422.24]
+ ][j];
+ function relief({x,y},center){
+  function sample(lo,hi){
+   return y.slice(lowerIndex(x,lo),lowerIndex(x,hi)).filter(Number.isFinite);
+  }
+  const blue=sample(left,a-.55),red=sample(j===2?Math.max(center+.9,419.9):b+.25,right);
+  const core=sample(center-.82,center+.82);
+  if(blue.length<4||red.length<2||core.length<5)return 0;
+  // A low shoulder quantile avoids narrow neighbouring lines (Ca at 422.67).
+  const shoulder=s=>s.sort((u,v)=>u-v)[Math.floor(s.length*.3)];
+  const base=Math.max(0,shoulder(blue),shoulder(red));
+  core.sort((u,v)=>u-v);
+  const mean=core.slice(1,-1).reduce((u,v)=>u+v,0)/(core.length-2);
+  return core[1]-base>=(mean-base)*.5?mean-base:0;
+ }
+ const {x,noise,floor,raw}=ch.native;
+ let best=null;
+ for(let i=lowerIndex(x,a);i<x.length&&x[i]<b-.45;i+=2){
+  if(raw.slice(i-3,i+4).some(v=>v>=16380))continue;
+  const sigma=Math.max(.95*floor,noise[Math.floor(i/96)]||floor);
+  const height=relief(ch.native,x[i]);
+  if(height<3.1*sigma)continue;
+  const contrast=relief(ch.screen,x[i]);
+  if(contrast>=minAxisContrast&&(!best||contrast>best.contrast))best={x:x[i],index:lowerIndex(ch.screen.x,x[i]),contrast};
+ }
+ return best;
+}
 function bandEvidence(g,j,ch){
  const x=g.nm[j],find=(a,b,r)=>feature(ch.native,a,b,r);
  if(g.id==='c2glue'||g.id==='c2cork'){
@@ -283,11 +379,20 @@ function clippedFeature(g,ch,target,tol){
 function detectMember(g,ch){
  const hits=new Map();
  if(!allowedAt(g,ch.tag,ch.source))return hits;
+ // A sustained CN band can be the only structure in a weak spectrum.
+ // In that case require the envelope itself, never a single maximum.
+ const quiet=!g.observed_nm&&ch.native.structured===false;
+ if(quiet&&g.id!=='cn')return hits;
  const laser=g.observed_nm,targets=laser?[toAir(laser[ch.tag],ch.tag)]:g.nm;
  const matched=new Map();
  targets.forEach((x,j)=>{
   const marker=laser&&!$('applyShift').checked?laser[ch.tag]:x;
   if(marker<ch.x0||marker>ch.x1)return;
+  if(quiet){
+   const envelope=cnEnvelope(j,ch);
+   if(envelope)hits.set(j,envelope);
+   return;
+  }
   if(g.kind==='regions'){
    const v=broadEvidence(g,j,ch);if(v)hits.set(j,v);
    return;
@@ -299,11 +404,14 @@ function detectMember(g,ch){
    const peak=band?bandEvidence(g,j,ch):feature(ch.native,x-tol,x+tol,radius);
    if(peak)hit=visiblePeak(ch,peak,radius);
   }
+  if(!hit&&g.id==='cn')hit=cnEnvelope(j,ch);
   if(!hit)return;
   // One resolved maximum maps to a single reference. Do not light up
   // all members of a doublet or triplet for the same unresolved peak.
   const distance=Math.abs(hit.x-x),old=matched.get(hit.index);
-  if(!old||distance<old.distance)matched.set(hit.index,{j,distance,hit});
+  if(!old||hit.height>old.hit.height||hit.height===old.hit.height&&distance<old.distance){
+   matched.set(hit.index,{j,distance,hit});
+  }
  });
  for(const {j,hit} of matched.values())hits.set(j,hit);
  return hits;
